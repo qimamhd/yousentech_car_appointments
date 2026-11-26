@@ -107,8 +107,12 @@
   <field name="name">ycc.feedback.wizard.form</field>
   <field name="model">ycc.feedback.wizard</field>
   <field name="arch" type="xml">
-   <form string="تسجيل تجربة العميل" class="ycc-feedback-wizard">
+   <form string="تسجيل تجربة العميل" class="ycc-feedback-wizard ycc-fb-v2">
     <field name="feedback_id" invisible="1" force_save="1"/>
+    <field name="can_view_invoice" invisible="1"/><field name="invoice_id" invisible="1"/><field name="review_link_ready" invisible="1"/>
+    <field name="note_required" invisible="1"/>
+
+    <!-- customer card -->
     <div class="ycc-fb-customer">
      <span class="ycc-fb-avatar"><i class="fa fa-user"/></span>
      <div class="ycc-fb-customer-body">
@@ -116,53 +120,54 @@
       <div class="ycc-fb-meta">
        <span class="ycc-fb-chip"><i class="fa fa-phone"/><field name="phone" widget="phone" readonly="1"/></span>
        <span class="ycc-fb-chip"><i class="fa fa-calendar-check-o"/><field name="appointment_id" readonly="1" options="{'no_open': True}"/></span>
-       <span class="ycc-fb-chip" attrs="{'invisible':[('vehicle_plate','=',False)]}"><i class="fa fa-car"/><field name="vehicle_plate" readonly="1"/></span>
-       <span class="ycc-fb-chip"><i class="fa fa-file-text-o"/>الفاتورة <field name="invoice_date" readonly="1"/></span>
+       <span class="ycc-fb-chip" attrs="{'invisible':[('branch_id','=',False)]}"><i class="fa fa-building-o"/><field name="branch_id" readonly="1" options="{'no_open': True}"/></span>
+       <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
       </div>
      </div>
-     <div class="ycc-fb-side">
-      <button name="action_view_invoice" type="object" class="btn btn-secondary ycc-fb-invoice-btn" icon="fa-file-text-o" string="عرض الفاتورة" attrs="{'invisible':[('can_view_invoice','=',False)]}"/>
-      <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
-     </div>
+     <button name="action_view_invoice" type="object" class="btn ycc-fb-invoice-btn" icon="fa-file-text-o" string="عرض الفاتورة" attrs="{'invisible':[('can_view_invoice','=',False)]}"/>
     </div>
-    <field name="can_view_invoice" invisible="1"/><field name="invoice_id" invisible="1"/><field name="review_link_ready" invisible="1"/>
 
+    <!-- outcome -->
     <div class="ycc-fb-step">
-     <div class="ycc-fb-step-title">نتيجة التواصل</div>
+     <div class="ycc-fb-step-title">تقييم التواصل</div>
      <field name="outcome" widget="radio" nolabel="1" required="1" class="ycc-fb-tiles ycc-fb-outcome"/>
     </div>
 
-    <div class="ycc-fb-step">
-     <div class="ycc-fb-step-title">قناة التواصل</div>
-     <field name="channel" widget="radio" nolabel="1" class="ycc-fb-chips"/>
-    </div>
-
-    <div class="ycc-fb-review">
-     <span class="ycc-fb-review-icon"><i class="fa fa-whatsapp"/></span>
-     <div class="ycc-fb-review-body">
-      <strong>رابط تقييم Google Maps</strong>
-      <small attrs="{'invisible':[('review_link_ready','=',False)]}">أرسل للعميل رسالة فيها رابط تقييم الفرع على خرائط Google.</small>
-      <small class="ycc-fb-review-missing" attrs="{'invisible':[('review_link_ready','=',True)]}"><i class="fa fa-exclamation-circle"/> لم يُضف رابط التقييم في تهيئة نظام المواعيد لهذا الفرع.</small>
+    <!-- channel + Google Maps message -->
+    <div class="ycc-fb-mid">
+     <div class="ycc-fb-mid-channel">
+      <div class="ycc-fb-step-title">قناة التواصل</div>
+      <field name="channel" widget="radio" nolabel="1" class="ycc-fb-chips ycc-fb-chips-stack"/>
      </div>
-     <button name="action_send_review_link" type="object" class="btn ycc-fb-review-btn" icon="fa-paper-plane" string="إرسال رسالة التقييم" attrs="{'invisible':[('review_link_ready','=',False)]}"/>
-    </div>
-    <div class="ycc-fb-review-sent" attrs="{'invisible':[('review_message','=',False)]}">
-     <div><i class="fa fa-check-circle"/> تم تجهيز الرسالة — الإرسال الفعلي عبر واتساب قيد الإعداد.</div>
-     <field name="review_message" nolabel="1" readonly="1"/>
+     <div class="ycc-fb-review">
+      <span class="ycc-fb-review-icon"><i class="fa fa-whatsapp"/></span>
+      <div class="ycc-fb-review-body">
+       <strong>إرسال رسالة للعميل تحتوي على رابط تقييم Google Maps</strong>
+       <small class="ycc-fb-review-preview" attrs="{'invisible':['|',('review_link_ready','=',False),('review_message','!=',False)]}"><field name="review_preview" readonly="1"/></small>
+       <small class="ycc-fb-review-done" attrs="{'invisible':[('review_message','=',False)]}"><i class="fa fa-check-circle"/> تم تجهيز الرسالة — الإرسال عبر واتساب قيد الإعداد.</small>
+       <small class="ycc-fb-review-missing" attrs="{'invisible':[('review_link_ready','=',True)]}"><i class="fa fa-exclamation-circle"/> أضف «رابط تقييم Google Maps» في تهيئة نظام المواعيد لهذا الفرع.</small>
+       <field name="review_message" invisible="1"/>
+      </div>
+      <button name="action_send_review_link" type="object" class="btn ycc-fb-review-btn" icon="fa-paper-plane" string="إرسال الرسالة" attrs="{'invisible':[('review_link_ready','=',False)]}"/>
+     </div>
     </div>
 
+    <!-- rating -->
     <div class="ycc-fb-step" attrs="{'invisible':[('outcome','!=','done')]}">
      <div class="ycc-fb-step-title">مدى رضا العميل عن الخدمة</div>
      <field name="rating" widget="radio" nolabel="1" class="ycc-fb-tiles ycc-fb-rating" attrs="{'required':[('outcome','=','done')]}"/>
     </div>
 
-    <div class="ycc-fb-step">
-     <div class="ycc-fb-step-title">ملاحظات العميل <small attrs="{'invisible':['|',('outcome','!=','done'),('rating','not in',['1','2','3'])]}" class="ycc-fb-required">إجبارية عند «محايد» أو أقل</small></div>
-     <field name="note" nolabel="1" placeholder="ماذا قال العميل عن الخدمة؟" attrs="{'required':[('outcome','=','done'),('rating','in',['1','2','3'])]}"/>
+    <!-- notes -->
+    <div class="ycc-fb-notes">
+     <div class="ycc-fb-notes-head">
+      <span class="ycc-fb-step-title">ملاحظات العميل<span class="ycc-fb-star" attrs="{'invisible':[('note_required','=',False)]}"> *</span></span>
+      <span class="ycc-fb-notes-error" attrs="{'invisible':['|',('note_required','=',False),('note','!=',False)]}"><i class="fa fa-exclamation-circle"/> يرجى كتابة الملاحظة عند اختيار «محايد» أو أقل</span>
+     </div>
+     <field name="note" nolabel="1" placeholder="اكتب سبب اختيارك…" attrs="{'required':[('note_required','=',True)]}"/>
     </div>
 
-    <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> «لم يرد» يعيد المتابعة غدًا تلقائيًا (حتى 3 محاولات) · الملاحظة إجبارية عند «محايد» أو أقل · «غير راضٍ» أو «غير راضٍ جدًا» يرسل تنبيهًا لمدير المواعيد.</div>
-    <footer><button name="action_apply" type="object" string="حفظ التقييم" class="btn-primary" icon="fa-check"/><button string="إلغاء" special="cancel" class="btn-secondary"/></footer>
+    <footer><button name="action_apply" type="object" string="حفظ التقييم" class="btn-primary ycc-fb-save" icon="fa-check"/><button string="إلغاء" special="cancel" class="btn-secondary"/></footer>
    </form>
   </field>
  </record>

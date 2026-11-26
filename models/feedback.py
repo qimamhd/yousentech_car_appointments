@@ -247,6 +247,14 @@ class YCCFeedbackWizard(models.TransientModel):
     can_view_invoice = fields.Boolean(compute='_compute_invoice')
     review_link_ready = fields.Boolean(compute='_compute_review_link')
     review_message = fields.Text(string='نص الرسالة', readonly=True)
+    branch_id = fields.Many2one(related='feedback_id.branch_id', string='الفرع')
+    review_preview = fields.Char(compute='_compute_review_link', string='معاينة الرسالة')
+    note_required = fields.Boolean(compute='_compute_note_required')
+
+    @api.depends('outcome', 'rating')
+    def _compute_note_required(self):
+        for wiz in self:
+            wiz.note_required = wiz.outcome == 'done' and bool(wiz.rating) and int(wiz.rating) <= NOTE_REQUIRED_MAX
     outcome = fields.Selection([
         ('done', 'تم التواصل وقيّم العميل'),
         ('no_answer', 'لم يرد'),
@@ -268,7 +276,11 @@ class YCCFeedbackWizard(models.TransientModel):
     @api.depends('feedback_id')
     def _compute_review_link(self):
         for wiz in self:
-            wiz.review_link_ready = bool(wiz.feedback_id.sudo().branch_id.google_review_url)
+            rec = wiz.feedback_id.sudo()
+            wiz.review_link_ready = bool(rec.branch_id.google_review_url)
+            message = rec._review_message() if wiz.review_link_ready else ''
+            link = rec.branch_id.google_review_url or ''
+            wiz.review_preview = (message.replace(link, '').strip(' :') if link else message) or False
 
     def _reopen(self):
         return {'type': 'ir.actions.act_window', 'name': _('تجربة العميل — %s') % (self.partner_id.name or ''),

@@ -1274,3 +1274,43 @@
 .ycc-lead-import .ycc-lead-import-result .is-ok {background:#e6fcf5;border-color:#b2f2d9;color:#087f5b;}
 .ycc-lead-import .ycc-lead-import-result .is-dup {background:#fff8e1;border-color:#f5e3a8;color:#8a5a00;}
 .ycc-lead-import .ycc-lead-import-result .is-bad {background:#fff0f0;border-color:#f3c4c4;color:#a61e1e;}
+
+/* V6.76b: customer-experience wizard — client mockup layout */
+.ycc-fb-v2 .ycc-fb-customer {align-items:center;}
+.ycc-fb-v2 .ycc-fb-meta {align-items:center;}
+.ycc-fb-v2 .ycc-fb-attempts {align-self:center;}
+.ycc-fb-v2 .ycc-fb-invoice-btn {flex:0 0 auto;margin-inline-start:auto;display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border:1.5px solid #1c7ed6;border-radius:12px;background:#fff;color:#1864ab;font-size:14.5px;font-weight:700;white-space:nowrap;}
+.ycc-fb-v2 .ycc-fb-invoice-btn:hover {background:#e7f5ff;color:#1864ab;}
+/* outcome: tinted by meaning */
+.ycc-fb-v2 .ycc-fb-outcome label {min-height:72px;}
+.ycc-fb-v2 .ycc-fb-outcome .o_radio_item:nth-child(1) .o_radio_input:checked + label {border-color:#40c057;background:#ebfbee;color:#2b8a3e;box-shadow:0 0 0 3px rgba(64,192,87,.15);}
+.ycc-fb-v2 .ycc-fb-outcome .o_radio_item:nth-child(2) .o_radio_input:checked + label {border-color:#fd7e14;background:#fff4e6;color:#d9480f;box-shadow:0 0 0 3px rgba(253,126,20,.15);}
+.ycc-fb-v2 .ycc-fb-outcome .o_radio_item:nth-child(3) .o_radio_input:checked + label {border-color:#adb5bd;background:#f1f3f5;color:#495057;box-shadow:0 0 0 3px rgba(134,142,150,.15);}
+/* middle row: channel stack + WhatsApp card */
+.ycc-fb-v2 .ycc-fb-mid {display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:stretch;margin-bottom:16px;}
+.ycc-fb-v2 .ycc-fb-chips-stack {flex-direction:column;align-items:flex-start;gap:7px;}
+.ycc-fb-v2 .ycc-fb-chips-stack label {min-height:34px;padding:6px 14px;}
+.ycc-fb-v2 .ycc-fb-chips-stack .o_radio_input:checked + label {background:#1c3fbf;border-color:#1c3fbf;}
+.ycc-fb-v2 .ycc-fb-review {margin:0;border:1px solid #d0e3fb;border-style:solid;background:#f1f7ff;border-radius:14px;padding:20px 22px;gap:18px;}
+.ycc-fb-v2 .ycc-fb-review-icon {flex:0 0 62px;width:62px;height:62px;font-size:34px;box-shadow:0 4px 12px rgba(37,211,102,.3);}
+.ycc-fb-v2 .ycc-fb-review-body {gap:8px;}
+.ycc-fb-v2 .ycc-fb-review-body strong {color:#14161a;font-size:15.5px;line-height:1.5;}
+.ycc-fb-v2 .ycc-fb-review-preview, .ycc-fb-v2 .ycc-fb-review-preview .o_field_widget {color:#4a5160;font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.ycc-fb-v2 .ycc-fb-review-done {color:#1c6b3a !important;font-weight:600;}
+.ycc-fb-v2 .ycc-fb-review-btn {background:#228be6;border-radius:999px;padding:11px 26px;font-size:14px;box-shadow:0 4px 12px rgba(34,139,230,.3);}
+.ycc-fb-v2 .ycc-fb-review-btn:hover {background:#1c7ed6;}
+/* notes: red panel while required and empty */
+.ycc-fb-v2 .ycc-fb-notes {border:1px solid #e1e5ec;border-radius:12px;padding:10px 12px;margin-bottom:4px;background:#fff;}
+.ycc-fb-v2 .ycc-fb-notes-head {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+.ycc-fb-v2 .ycc-fb-notes-head .ycc-fb-step-title {margin:0;}
+.ycc-fb-v2 .ycc-fb-star {color:#e03131;}
+.ycc-fb-v2 .ycc-fb-notes-error {color:#c92a2a;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;}
+.ycc-fb-v2 .ycc-fb-notes-error .fa {font-size:16px;}
+.ycc-fb-v2 .ycc-fb-notes:has(.ycc-fb-notes-error:not(.o_invisible_modifier)) {border-color:#f5a3a3;background:#fff5f5;}
+.ycc-fb-v2 .ycc-fb-notes .o_required_modifier textarea, .ycc-fb-v2 .ycc-fb-notes textarea.o_required_modifier {border-color:#f5a3a3;}
+.ycc-fb-v2 .ycc-fb-notes textarea {min-height:52px;}
+@media (max-width:640px){
+ .ycc-fb-v2 .ycc-fb-mid {grid-template-columns:1fr;}
+ .ycc-fb-v2 .ycc-fb-chips-stack {flex-direction:row;flex-wrap:wrap;}
+ .ycc-fb-v2 .ycc-fb-invoice-btn {width:100%;justify-content:center;margin-top:6px;}
+}
