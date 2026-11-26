@@ -1157,3 +1157,120 @@
 .ycc-feedback-form .ycc-fb-result {display:inline-flex;align-items:center;gap:10px;background:#f6f8fb;border:1px solid #e3e8ef;border-radius:10px;padding:8px 14px;margin:6px 0 10px;}
 .ycc-feedback-form .ycc-fb-result-label {font-weight:600;color:#4a5160;}
 .ycc-feedback-form .ycc-fb-result .badge {font-size:14px;padding:6px 12px;}
+
+/* V6.75: invoice button, Google Maps review card, satisfaction beside the customer */
+.ycc-feedback-wizard .ycc-fb-side {flex:0 0 auto;align-self:flex-start;display:flex;flex-direction:column;align-items:flex-end;gap:8px;}
+.ycc-feedback-wizard .ycc-fb-invoice-btn {border:1.5px solid #d6dae3;border-radius:10px;background:#fff;color:#3d3b9e;font-weight:600;padding:6px 12px;white-space:nowrap;}
+.ycc-feedback-wizard .ycc-fb-invoice-btn:hover {border-color:#5957ce;background:#f0f0ff;}
+.ycc-feedback-wizard .ycc-fb-review {display:flex;align-items:center;gap:14px;border:1.5px dashed #b7e4c7;background:#f2fbf5;border-radius:14px;padding:12px 14px;margin-bottom:16px;}
+.ycc-feedback-wizard .ycc-fb-review-icon {flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#25d366;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:22px;}
+.ycc-feedback-wizard .ycc-fb-review-body {flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.ycc-feedback-wizard .ycc-fb-review-body strong {color:#14532d;font-size:13.5px;}
+.ycc-feedback-wizard .ycc-fb-review-body small {color:#4a5160;font-size:12px;}
+.ycc-feedback-wizard .ycc-fb-review-missing {color:#ac691a !important;}
+.ycc-feedback-wizard .ycc-fb-review-btn {flex:0 0 auto;background:#1f9d55;border:0;color:#fff;border-radius:10px;font-weight:700;padding:8px 14px;white-space:nowrap;}
+.ycc-feedback-wizard .ycc-fb-review-btn:hover {background:#17803f;color:#fff;}
+.ycc-feedback-wizard .ycc-fb-review-sent {margin:-6px 0 16px;border-radius:10px;background:#eef9f1;border:1px solid #c9ebd4;padding:9px 12px;color:#1c6b3a;font-size:12.5px;}
+.ycc-feedback-wizard .ycc-fb-review-sent .o_field_widget {display:block;margin-top:6px;color:#4a5160;white-space:pre-wrap;font-size:12px;}
+@media (max-width:640px){
+ .ycc-feedback-wizard .ycc-fb-side {flex-direction:row;align-items:center;width:100%;}
+ .ycc-feedback-wizard .ycc-fb-review {flex-wrap:wrap;}
+ .ycc-feedback-wizard .ycc-fb-review-btn {width:100%;}
+}
+.ycc-client-line {display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.ycc-sat-badge {display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;line-height:1.6;border:1px solid transparent;}
+.ycc-sat-badge .fa {font-size:13px;}
+.ycc-sat-5 {background:#e6f6ee;color:#0b5e3b;border-color:#bfe7d2;}
+.ycc-sat-4 {background:#ebfbee;color:#2b8a3e;border-color:#c8efd0;}
+.ycc-sat-3 {background:#fff8e1;color:#8a5a00;border-color:#f5e3a8;}
+.ycc-sat-2 {background:#fff0e5;color:#a63a06;border-color:#f8d2b8;}
+.ycc-sat-1 {background:#fff0f0;color:#a61e1e;border-color:#f3c4c4;}
+
+/* V6.75: referral program */
+.ycc-referral-alert {display:flex;align-items:center;gap:12px;border-radius:12px;padding:10px 14px;margin:0 0 12px;border:1px solid;}
+.ycc-referral-alert > .fa {flex:0 0 34px;width:34px;height:34px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:#fff;}
+.ycc-referral-alert > div {flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.ycc-referral-alert strong {font-size:13.5px;}
+.ycc-referral-alert small {font-size:12px;color:#5b6270;}
+.ycc-referral-alert .o_field_widget {width:auto !important;display:inline;}
+.ycc-referral-alert .btn {flex:0 0 auto;white-space:nowrap;}
+.ycc-referral-alert.is-friend {background:#f3f0ff;border-color:#ddd5fb;color:#3d3b9e;}
+.ycc-referral-alert.is-friend > .fa {background:#7048e8;}
+.ycc-referral-alert.is-balance {background:#fff8e1;border-color:#f5e3a8;color:#8a5a00;}
+.ycc-referral-alert.is-balance > .fa {background:#e5a100;}
+.ycc-referral-alert.is-used {background:#eef9f1;border-color:#c9ebd4;color:#1c6b3a;}
+.ycc-referral-alert.is-used > .fa {background:#1f9d55;}
+.ycc-referral-code-input input {text-transform:uppercase;letter-spacing:1px;direction:ltr;}
+.ycc-referral-config .ycc-ref-toggle {display:flex;align-items:center;gap:10px;margin:4px 0 14px;}
+.ycc-referral-config .ycc-ref-toggle label {font-weight:700;margin:0;}
+.ycc-referral-config .ycc-ref-toggle-hint {color:#ac691a;font-size:12.5px;}
+.ycc-referral-config .ycc-ref-summary {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px;}
+.ycc-referral-config .ycc-ref-summary-item {display:flex;align-items:center;gap:12px;border-radius:14px;padding:14px 16px;border:1px solid;}
+.ycc-referral-config .ycc-ref-summary-item > .fa {font-size:24px;}
+.ycc-referral-config .ycc-ref-summary-item small {display:block;color:#5b6270;font-size:12px;}
+.ycc-referral-config .ycc-ref-summary-item strong {font-size:16px;}
+.ycc-referral-config .ycc-ref-summary-item.is-friend {background:#f3f0ff;border-color:#ddd5fb;color:#3d3b9e;}
+.ycc-referral-config .ycc-ref-summary-item.is-reward {background:#fff8e1;border-color:#f5e3a8;color:#8a5a00;}
+.ycc-referral-config .ycc-ref-steps {background:#f7f8fc;border:1px solid #e3e8ef;border-radius:14px;padding:12px 18px 6px;margin-bottom:16px;}
+.ycc-referral-config .ycc-ref-steps-title {font-weight:700;color:#26354d;margin-bottom:6px;}
+.ycc-referral-config .ycc-ref-steps ol {margin:0;padding-inline-start:20px;}
+.ycc-referral-config .ycc-ref-steps li {margin-bottom:6px;line-height:1.7;color:#3b4250;font-size:13px;}
+.ycc-referral-config .ycc-ref-vars {font-size:12px;color:#6c757d;}
+.ycc-referral-config .ycc-ref-vars code {direction:ltr;unicode-bidi:isolate;}
+.ycc-ref-code {direction:ltr;letter-spacing:3px;font-family:monospace;}
+@media (max-width:640px){ .ycc-referral-config .ycc-ref-summary {grid-template-columns:1fr;} .ycc-referral-alert {flex-wrap:wrap;} }
+
+/* V6.76: potential customers */
+.ycc-board .ycc-service-strip.has-leads {grid-template-columns:repeat(13,minmax(0,1fr)) !important;}
+@media(max-width:1100px){.ycc-board .ycc-service-strip.has-leads {grid-template-columns:repeat(7,minmax(0,1fr)) !important;}}
+@media(max-width:600px){.ycc-board .ycc-service-strip.has-leads {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}
+.ycc-service-leads_due {background:#f4f5f7;color:#6c757d;border-color:#dfe3e8;}
+.ycc-service-leads_due.is-active {background:#f3f0ff;color:#5f3dc4;border-color:#d0c4fb;}
+.ycc-service-leads_due.is-late {background:#fff0f0;color:#c92a2a;border-color:#f3c4c4;}
+
+.ycc-lead-wizard .ycc-fb-avatar.is-lead {background:#7048e8;}
+.ycc-feedback-wizard .ycc-lead-outcome {grid-template-columns:repeat(3,minmax(0,1fr));}
+.ycc-feedback-wizard .ycc-lead-outcome label {min-height:78px;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(1) label::before {content:"\f274";color:#0ca678;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(2) label::before {content:"\f005";color:#7048e8;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(3) label::before {content:"\f017";color:#e67700;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(4) label::before {content:"\f128";color:#1c7ed6;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(5) label::before {content:"\f1f7";color:#e8590c;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(6) label::before {content:"\f05e";color:#868e96;}
+.ycc-feedback-wizard .ycc-lead-outcome .o_radio_item:nth-child(1) .o_radio_input:checked + label {border-color:#0ca678;background:#e6fcf5;color:#087f5b;box-shadow:0 0 0 3px rgba(12,166,120,.15);}
+.ycc-feedback-wizard .ycc-lead-reasons .o_radio_item label::before {content:"\f10c" !important;}
+.ycc-feedback-wizard .ycc-lead-reasons .o_radio_input:checked + label::before {content:"\f05d" !important;}
+.ycc-feedback-wizard .ycc-lead-next .o_field_widget {max-width:260px;}
+@media (max-width:640px){
+ .ycc-feedback-wizard .ycc-lead-outcome {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+
+.ycc-lead-alert {border-radius:10px;padding:9px 14px;margin-bottom:10px;font-weight:600;border:1px solid;}
+.ycc-lead-alert.is-overdue {background:#fff0f0;border-color:#f3c4c4;color:#a61e1e;}
+.ycc-lead-alert.is-due {background:#f3f0ff;border-color:#ddd5fb;color:#5f3dc4;}
+.ycc-lead-alert.is-dup {background:#fff8e1;border-color:#f5e3a8;color:#8a5a00;}
+.ycc-lead-alert .o_field_widget {display:inline;}
+
+.ycc-lead-kanban .ycc-lead-card {border-radius:10px;border-inline-start:4px solid #dfe3e8 !important;padding:10px 12px !important;}
+.ycc-lead-kanban .ycc-lead-card.is-due {border-inline-start-color:#7048e8 !important;}
+.ycc-lead-kanban .ycc-lead-card.is-overdue {border-inline-start-color:#e03131 !important;background:#fffafa;}
+.ycc-lead-card-head {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;}
+.ycc-lead-card-name {font-size:14px;color:#26354d;}
+.ycc-lead-card-attempts {font-size:11px;color:#e8590c;background:#fff4e6;border-radius:999px;padding:1px 7px;white-space:nowrap;}
+.ycc-lead-card-line {font-size:12px;color:#5b6270;line-height:1.7;}
+.ycc-lead-card-line .fa {width:14px;color:#9aa3b2;}
+.ycc-lead-card-foot {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:11.5px;color:#6c757d;}
+.ycc-lead-card.is-overdue .ycc-lead-card-next {color:#c92a2a;font-weight:700;}
+.ycc-lead-card-actions {margin-top:8px;}
+.ycc-lead-card-actions .btn {width:100%;border-radius:8px;}
+
+.ycc-lead-import .ycc-lead-import-hint {display:flex;gap:12px;align-items:flex-start;background:#f2fbf5;border:1px dashed #b7e4c7;border-radius:12px;padding:12px 14px;margin-bottom:12px;}
+.ycc-lead-import .ycc-lead-import-hint > .fa {font-size:28px;color:#1f9d55;}
+.ycc-lead-import .ycc-lead-import-hint strong {display:block;color:#14532d;}
+.ycc-lead-import .ycc-lead-import-hint small {color:#4a5160;line-height:1.8;}
+.ycc-lead-import .ycc-lead-import-result {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px;}
+.ycc-lead-import .ycc-lead-import-result > div {border-radius:12px;padding:14px;text-align:center;border:1px solid;}
+.ycc-lead-import .ycc-lead-import-result strong {display:block;font-size:26px;}
+.ycc-lead-import .ycc-lead-import-result .is-ok {background:#e6fcf5;border-color:#b2f2d9;color:#087f5b;}
+.ycc-lead-import .ycc-lead-import-result .is-dup {background:#fff8e1;border-color:#f5e3a8;color:#8a5a00;}
+.ycc-lead-import .ycc-lead-import-result .is-bad {background:#fff0f0;border-color:#f3c4c4;color:#a61e1e;}

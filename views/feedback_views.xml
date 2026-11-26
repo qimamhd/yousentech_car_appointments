@@ -18,7 +18,7 @@
     <field name="state" widget="badge"/>
     <field name="rating" widget="badge"/>
     <field name="done_by" optional="show"/>
-    <button name="action_open_feedback_wizard" type="object" string="تواصل الآن" icon="fa-phone" class="btn-primary" attrs="{'invisible':[('state','!=','due')]}"/>
+    <button name="action_open_feedback_wizard" type="object" string="تواصل الآن" icon="fa-phone" class="btn-primary" groups="yousentech_car_appointments.group_ycc_experience" attrs="{'invisible':[('state','!=','due')]}"/>
    </tree>
   </field>
  </record>
@@ -29,7 +29,7 @@
   <field name="arch" type="xml">
    <form string="تجربة العميل" create="false" class="ycc-feedback-form">
     <header>
-     <button name="action_open_feedback_wizard" type="object" string="تواصل الآن وسجّل التقييم" icon="fa-phone" class="btn-primary" attrs="{'invisible':[('state','!=','due')]}"/>
+     <button name="action_open_feedback_wizard" type="object" string="تواصل الآن وسجّل التقييم" icon="fa-phone" class="btn-primary" groups="yousentech_car_appointments.group_ycc_experience" attrs="{'invisible':[('state','!=','due')]}"/>
      <button name="action_reopen" type="object" string="إعادة فتح" icon="fa-undo" groups="yousentech_car_appointments.group_ycc_manager" attrs="{'invisible':[('state','=','due')]}" confirm="إعادة فتح سجل تجربة العميل للتواصل مرة أخرى؟"/>
      <field name="state" widget="statusbar" statusbar_visible="due,done"/>
     </header>
@@ -101,7 +101,7 @@
   <field name="context">{'search_default_due': 1}</field>
   <field name="help" type="html"><p class="o_view_nocontent_smiling_face">لا توجد عملاء بانتظار التواصل</p><p>بعد إقفال فاتورة أمر التركيب بعدد الأيام المحدد في إعداد الفرع، يظهر العميل هنا للتواصل معه وتسجيل تقييمه للخدمة.</p></field>
  </record>
- <menuitem id="menu_ycc_feedback" name="تجربة العملاء" parent="qimamhd_wo_v3.work_order_operation_menu" action="action_ycc_feedback" sequence="82" groups="yousentech_car_appointments.group_ycc_booking"/>
+ <menuitem id="menu_ycc_feedback" name="تجربة العملاء" parent="qimamhd_wo_v3.work_order_operation_menu" action="action_ycc_feedback" sequence="82" groups="yousentech_car_appointments.group_ycc_booking,yousentech_car_appointments.group_ycc_experience,yousentech_car_appointments.group_ycc_sales_arrival"/>
 
  <record id="view_ycc_feedback_wizard_form" model="ir.ui.view">
   <field name="name">ycc.feedback.wizard.form</field>
@@ -120,8 +120,12 @@
        <span class="ycc-fb-chip"><i class="fa fa-file-text-o"/>الفاتورة <field name="invoice_date" readonly="1"/></span>
       </div>
      </div>
-     <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
+     <div class="ycc-fb-side">
+      <button name="action_view_invoice" type="object" class="btn btn-secondary ycc-fb-invoice-btn" icon="fa-file-text-o" string="عرض الفاتورة" attrs="{'invisible':[('can_view_invoice','=',False)]}"/>
+      <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
+     </div>
     </div>
+    <field name="can_view_invoice" invisible="1"/><field name="invoice_id" invisible="1"/><field name="review_link_ready" invisible="1"/>
 
     <div class="ycc-fb-step">
      <div class="ycc-fb-step-title">نتيجة التواصل</div>
@@ -133,17 +137,31 @@
      <field name="channel" widget="radio" nolabel="1" class="ycc-fb-chips"/>
     </div>
 
+    <div class="ycc-fb-review">
+     <span class="ycc-fb-review-icon"><i class="fa fa-whatsapp"/></span>
+     <div class="ycc-fb-review-body">
+      <strong>رابط تقييم Google Maps</strong>
+      <small attrs="{'invisible':[('review_link_ready','=',False)]}">أرسل للعميل رسالة فيها رابط تقييم الفرع على خرائط Google.</small>
+      <small class="ycc-fb-review-missing" attrs="{'invisible':[('review_link_ready','=',True)]}"><i class="fa fa-exclamation-circle"/> لم يُضف رابط التقييم في تهيئة نظام المواعيد لهذا الفرع.</small>
+     </div>
+     <button name="action_send_review_link" type="object" class="btn ycc-fb-review-btn" icon="fa-paper-plane" string="إرسال رسالة التقييم" attrs="{'invisible':[('review_link_ready','=',False)]}"/>
+    </div>
+    <div class="ycc-fb-review-sent" attrs="{'invisible':[('review_message','=',False)]}">
+     <div><i class="fa fa-check-circle"/> تم تجهيز الرسالة — الإرسال الفعلي عبر واتساب قيد الإعداد.</div>
+     <field name="review_message" nolabel="1" readonly="1"/>
+    </div>
+
     <div class="ycc-fb-step" attrs="{'invisible':[('outcome','!=','done')]}">
      <div class="ycc-fb-step-title">مدى رضا العميل عن الخدمة</div>
      <field name="rating" widget="radio" nolabel="1" class="ycc-fb-tiles ycc-fb-rating" attrs="{'required':[('outcome','=','done')]}"/>
     </div>
 
     <div class="ycc-fb-step">
-     <div class="ycc-fb-step-title">ملاحظات العميل <small attrs="{'invisible':['|',('outcome','!=','done'),('rating','not in',['1','2'])]}" class="ycc-fb-required">إجبارية عند عدم الرضا</small></div>
-     <field name="note" nolabel="1" placeholder="ماذا قال العميل عن الخدمة؟" attrs="{'required':[('outcome','=','done'),('rating','in',['1','2'])]}"/>
+     <div class="ycc-fb-step-title">ملاحظات العميل <small attrs="{'invisible':['|',('outcome','!=','done'),('rating','not in',['1','2','3'])]}" class="ycc-fb-required">إجبارية عند «محايد» أو أقل</small></div>
+     <field name="note" nolabel="1" placeholder="ماذا قال العميل عن الخدمة؟" attrs="{'required':[('outcome','=','done'),('rating','in',['1','2','3'])]}"/>
     </div>
 
-    <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> «لم يرد» يعيد المتابعة غدًا تلقائيًا (حتى 3 محاولات) · «غير راضٍ» أو «غير راضٍ جدًا» يرسل تنبيهًا لمدير المواعيد.</div>
+    <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> «لم يرد» يعيد المتابعة غدًا تلقائيًا (حتى 3 محاولات) · الملاحظة إجبارية عند «محايد» أو أقل · «غير راضٍ» أو «غير راضٍ جدًا» يرسل تنبيهًا لمدير المواعيد.</div>
     <footer><button name="action_apply" type="object" string="حفظ التقييم" class="btn-primary" icon="fa-check"/><button string="إلغاء" special="cancel" class="btn-secondary"/></footer>
    </form>
   </field>
@@ -157,6 +175,8 @@
   <field name="arch" type="xml">
    <xpath expr="//field[@name='arrival_order_alert_minutes']" position="after">
     <field name="feedback_delay_days"/>
+    <field name="google_review_url" widget="url" placeholder="https://g.page/r/.../review"/>
+    <field name="review_message_template" placeholder="مرحبًا {customer} ... {link}"/>
    </xpath>
   </field>
  </record>

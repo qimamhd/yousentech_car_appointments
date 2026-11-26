@@ -7,9 +7,12 @@ a feedback task and schedules an activity for the booking creator. A booking
 user records the call: rating, channel and notes; no answer retries the next
 day (3 attempts), a dissatisfied rating alerts the appointment managers.
 """
+import logging
 from datetime import timedelta
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
+
+_logger = logging.getLogger(__name__)
 
 RATINGS = [
     ('5', 'راضٍ جدًا'),
@@ -20,6 +23,11 @@ RATINGS = [
 ]
 CHANNELS = [('call', 'اتصال'), ('whatsapp', 'واتساب'), ('sms', 'رسالة'), ('visit', 'زيارة / حضور')]
 MAX_ATTEMPTS = 3
+# V6.75: neutral or below requires the customer's words; only <= 2 alerts managers.
+NOTE_REQUIRED_MAX = 3
+UNHAPPY_MAX = 2
+DEFAULT_REVIEW_MESSAGE = ('مرحبًا {customer}، شكرًا لاختيارك {branch}. '
+                          'يسعدنا تقييم تجربتك معنا على خرائط Google: {link}')
 # Only invoices closed recently open a task, so installing the feature does not
 # flood the team with calls for old, long-closed bookings.
 LOOKBACK_DAYS = 30
@@ -31,6 +39,12 @@ class YCCBranchFeedback(models.Model):
     feedback_delay_days = fields.Integer(
         string='التواصل لتجربة العميل بعد إقفال الفاتورة (أيام)', default=5, required=True,
         help='عدد الأيام بعد تاريخ فاتورة أمر التركيب حتى يظهر تنبيه التواصل مع العميل لتقييم تجربته.')
+    google_review_url = fields.Char(
+        string='رابط تقييم Google Maps',
+        help='رابط صفحة الفرع على خرائط Google لكتابة تقييم، يُرسل للعميل من نافذة تجربة العميل.')
+    review_message_template = fields.Text(
+        string='نص رسالة التقييم', default=DEFAULT_REVIEW_MESSAGE,
+        help='المتغيرات المتاحة: {customer} اسم العميل، {branch} اسم الفرع، {link} رابط التقييم، {booking} رقم الحجز.')
 
 
 class YCCFeedback(models.Model):
@@ -87,7 +101,7 @@ class YCCFeedback(models.Model):
     def _compute_rating_value(self):
         for rec in self:
             rec.rating_value = int(rec.rating) if rec.rating else 0
-            rec.is_unhappy = bool(rec.rating) and int(rec.rating) <= 2
+            rec.is_unhappy = bool(rec.rating) and int(rec.rating) <= UNHAPPY_MAX
 
     def _compute_is_overdue(self):
         today = fields.Date.context_today(self)
@@ -115,11 +129,39 @@ class YCCFeedback(models.Model):
         return fields.Date.to_date(invoice.write_date) if invoice.write_date else fields.Date.context_today(self)
 
     def _responsible(self, appointment):
-        """Booking creator when still an active booking user, else nobody (any booking user can act)."""
-        user = appointment.create_uid
-        if user and user.active and user.has_group('yousentech_car_appointments.group_ycc_booking'):
-            return user
-        return self.env['res.users']
+        """V6.75: the call goes to a customer-experience user of the booking's branch
+        (the booking creator first when they hold the role, otherwise the one with the
+        fewest open calls); with nobody in the branch, to the branch's appointment managers."""
+        Users = self.env['res.users']
+        def in_branch(users):
+            branch = appointment.custom_branch_id
+            if branch and 'allowed_branch_ids' in Users._fields:
+                return users.filtered(lambda u: branch in u.allowed_branch_ids)
+            return users
+        group = self.env.ref('yousentech_car_appointments.group_ycc_experience', raise_if_not_found=False)
+        manager_group = self.env.ref('yousentech_car_appointments.group_ycc_manager', raise_if_not_found=False)
+        managers = manager_group.users if manager_group else Users
+        team = in_branch(group.users.filtered(lambda u: u.active and not u.share) - managers) if group else Users
+        creator = appointment.create_uid
+        if creator in team:
+            return creator
+        if team:
+            open_calls = {u.id: self.sudo().search_count([('state', '=', 'due'), ('assigned_user_id', '=', u.id)])
+                          for u in team}
+            return min(team, key=lambda u: (open_calls[u.id], u.id))
+        branch_managers = in_branch(managers.filtered(lambda u: u.active and not u.share))
+        return branch_managers[:1]
+
+    def _review_message(self):
+        self.ensure_one()
+        branch = self.branch_id
+        template = (branch.review_message_template or DEFAULT_REVIEW_MESSAGE)
+        values = {'customer': self.partner_id.name or '', 'branch': branch.display_name or '',
+                  'link': branch.google_review_url or '', 'booking': self.appointment_id.name or ''}
+        try:
+            return template.format(**values)
+        except (KeyError, IndexError, ValueError):
+            return DEFAULT_REVIEW_MESSAGE.format(**values)
 
     def _schedule_call_activity(self):
         todo = self.env.ref('mail.mail_activity_data_todo', raise_if_not_found=False)
@@ -170,8 +212,8 @@ class YCCFeedback(models.Model):
     # ------------------------------------------------------------------ actions
     def action_open_feedback_wizard(self):
         self.ensure_one()
-        if not self.appointment_id._ycc_can_book():
-            raise UserError(_('تسجيل تجربة العميل متاح لموظفي الحجوزات ومدير المواعيد.'))
+        if not self.appointment_id._ycc_can_feedback():
+            raise UserError(_('التواصل مع العميل وتسجيل تقييمه يحتاج صلاحية «تجربة العميل — التواصل وتسجيل التقييم».'))
         if self.state != 'due':
             raise UserError(_('تم إغلاق سجل تجربة العميل هذا.'))
         return {
@@ -201,6 +243,10 @@ class YCCFeedbackWizard(models.TransientModel):
     vehicle_plate = fields.Char(related='feedback_id.vehicle_plate', string='اللوحة')
     invoice_date = fields.Date(related='feedback_id.invoice_date', string='تاريخ إقفال الفاتورة')
     attempts = fields.Integer(related='feedback_id.attempts', string='محاولات سابقة بدون رد')
+    invoice_id = fields.Many2one('account.move', compute='_compute_invoice', string='الفاتورة')
+    can_view_invoice = fields.Boolean(compute='_compute_invoice')
+    review_link_ready = fields.Boolean(compute='_compute_review_link')
+    review_message = fields.Text(string='نص الرسالة', readonly=True)
     outcome = fields.Selection([
         ('done', 'تم التواصل وقيّم العميل'),
         ('no_answer', 'لم يرد'),
@@ -210,13 +256,62 @@ class YCCFeedbackWizard(models.TransientModel):
     rating = fields.Selection(RATINGS, string='مدى رضا العميل')
     note = fields.Text(string='ملاحظات العميل')
 
+    @api.depends('feedback_id')
+    def _compute_invoice(self):
+        can_read = self.env['account.move'].check_access_rights('read', raise_exception=False)
+        for wiz in self:
+            order = wiz.feedback_id.sudo().installation_order_id
+            invoice = order.create_invoice_id if order and 'create_invoice_id' in order._fields else False
+            wiz.invoice_id = invoice.id if invoice else False
+            wiz.can_view_invoice = bool(invoice) and can_read
+
+    @api.depends('feedback_id')
+    def _compute_review_link(self):
+        for wiz in self:
+            wiz.review_link_ready = bool(wiz.feedback_id.sudo().branch_id.google_review_url)
+
+    def _reopen(self):
+        return {'type': 'ir.actions.act_window', 'name': _('تجربة العميل — %s') % (self.partner_id.name or ''),
+                'res_model': self._name, 'res_id': self.id, 'view_mode': 'form', 'target': 'new'}
+
+    def action_view_invoice(self):
+        self.ensure_one()
+        invoice = self.invoice_id
+        if not invoice:
+            raise UserError(_('لا توجد فاتورة مرتبطة بأمر التركيب.'))
+        try:
+            invoice.check_access_rights('read')
+            invoice.check_access_rule('read')
+        except AccessError:
+            raise UserError(_('ليس لديك صلاحية عرض الفواتير.'))
+        view = self.env.ref('account.view_move_form', raise_if_not_found=False)
+        return {'type': 'ir.actions.act_window', 'name': invoice.display_name, 'res_model': 'account.move',
+                'res_id': invoice.id, 'view_mode': 'form', 'views': [(view.id if view else False, 'form')],
+                'target': 'current'}
+
+    def action_send_review_link(self):
+        """Google Maps review message. WhatsApp sending is not configured yet: the
+        message is prepared and printed to the server log (placeholder)."""
+        self.ensure_one()
+        rec = self.feedback_id.sudo()
+        if not self.feedback_id.appointment_id._ycc_can_feedback():
+            raise UserError(_('إرسال رسالة التقييم يحتاج صلاحية «تجربة العميل — التواصل وتسجيل التقييم».'))
+        if not rec.branch_id.google_review_url:
+            raise UserError(_('أضف «رابط تقييم Google Maps» في تهيئة نظام المواعيد للفرع %s أولًا.') % rec.branch_id.display_name)
+        message = rec._review_message()
+        # TODO(WhatsApp): replace the print with the WhatsApp gateway call once configured.
+        print('[YCC WhatsApp placeholder] to=%s\n%s' % (rec.phone or '', message))
+        _logger.info('YCC review link (WhatsApp not configured) to %s: %s', rec.phone or '', message)
+        self.review_message = message
+        return self._reopen()
+
     def action_apply(self):
         self.ensure_one()
         rec = self.feedback_id.sudo() if self.feedback_id else False
         if not rec:
             raise UserError(_('لا يوجد سجل تجربة عميل.'))
-        if not self.feedback_id.appointment_id._ycc_can_book():
-            raise UserError(_('تسجيل تجربة العميل متاح لموظفي الحجوزات ومدير المواعيد.'))
+        if not self.feedback_id.appointment_id._ycc_can_feedback():
+            raise UserError(_('تسجيل تجربة العميل يحتاج صلاحية «تجربة العميل — التواصل وتسجيل التقييم».'))
         if rec.state != 'due':
             raise UserError(_('تم إغلاق سجل تجربة العميل هذا.'))
         if not self.outcome:
@@ -227,8 +322,8 @@ class YCCFeedbackWizard(models.TransientModel):
         if self.outcome == 'done':
             if not self.rating:
                 raise UserError(_('اختر مدى رضا العميل.'))
-            if int(self.rating) <= 2 and not note:
-                raise UserError(_('اكتب ملاحظات العميل عند عدم الرضا، حتى يعالجها مدير المواعيد.'))
+            if int(self.rating) <= NOTE_REQUIRED_MAX and not note:
+                raise UserError(_('اكتب ملاحظات العميل عند التقييم «محايد» أو أقل.'))
             label = dict(RATINGS)[self.rating]
             rec.write({'state': 'done', 'rating': self.rating, 'channel': self.channel, 'note': note,
                        'done_by': user.id, 'done_at': fields.Datetime.now()})
@@ -237,7 +332,7 @@ class YCCFeedbackWizard(models.TransientModel):
                 label, dict(CHANNELS).get(self.channel, ''), user.name, (' ' + _('الملاحظات: %s') % note) if note else '')
             appt.message_post(body=body)
             rec.message_post(body=body)
-            if int(self.rating) <= 2:
+            if int(self.rating) <= UNHAPPY_MAX:
                 self._alert_managers(rec, label, note)
         elif self.outcome == 'no_answer':
             attempts = rec.attempts + 1
@@ -289,6 +384,39 @@ class YCCAppointmentFeedback(models.Model):
     feedback_done_at = fields.Datetime(related='feedback_id.done_at', string='وقت التسجيل')
     feedback_note = fields.Text(related='feedback_id.note', string='ملاحظات العميل')
     feedback_attempts = fields.Integer(related='feedback_id.attempts', string='محاولات بدون رد')
+    partner_last_rating = fields.Selection(RATINGS, string='آخر تقييم للعميل', compute='_compute_partner_last_rating',
+                                           help='آخر تقييم سجله العميل في تجربة العميل (من أي زيارة).')
+    partner_last_rating_date = fields.Datetime(string='تاريخ آخر تقييم', compute='_compute_partner_last_rating')
+    ycc_can_feedback = fields.Boolean(compute='_compute_ycc_can_feedback')
+
+    def _ycc_can_feedback(self):
+        return self._ycc_manager() or self.env.user.has_group('yousentech_car_appointments.group_ycc_experience')
+
+    def _compute_ycc_can_feedback(self):
+        allowed = self._ycc_can_feedback()
+        for rec in self:
+            rec.ycc_can_feedback = allowed
+
+    @api.model
+    def _ycc_partner_ratings(self, partner_ids):
+        """{partner_id: (rating, done_at)} — latest recorded rating per customer (read-only info)."""
+        result = {}
+        ids = [pid for pid in set(partner_ids) if pid]
+        if not ids:
+            return result
+        for fb in self.env['ycc.feedback'].sudo().search(
+                [('partner_id', 'in', ids), ('state', '=', 'done'), ('rating', '!=', False)],
+                order='done_at desc, id desc'):
+            result.setdefault(fb.partner_id.id, (fb.rating, fb.done_at))
+        return result
+
+    @api.depends('partner_id')
+    def _compute_partner_last_rating(self):
+        ratings = self._ycc_partner_ratings(self.mapped('partner_id').ids)
+        for rec in self:
+            rating, when = ratings.get(rec.partner_id.id, (False, False))
+            rec.partner_last_rating = rating
+            rec.partner_last_rating_date = when
 
     @api.depends('feedback_ids')
     def _compute_feedback_id(self):

@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+ <!-- V6.76: potential customers (العملاء المحتملون). Everything here is restricted to
+      the «العملاء المحتملون» groups, so it stays hidden for customers who don't use it. -->
+
+ <!-- ================================ list ================================ -->
+ <record id="view_ycc_lead_tree" model="ir.ui.view">
+  <field name="name">ycc.lead.tree</field>
+  <field name="model">ycc.lead</field>
+  <field name="arch" type="xml">
+   <tree string="العملاء المحتملون" decoration-danger="is_overdue" decoration-bf="is_due" decoration-success="state == 'booked'" decoration-muted="state in ('not_interested','unreachable')">
+    <field name="is_due" invisible="1"/><field name="is_overdue" invisible="1"/>
+    <field name="received_date" optional="show"/>
+    <field name="name"/>
+    <field name="phone" widget="phone"/>
+    <field name="agency_id" optional="show"/>
+    <field name="car_desc" optional="show"/>
+    <field name="branch_id" optional="hide"/>
+    <field name="user_id" optional="show"/>
+    <field name="next_call_at"/>
+    <field name="attempts" optional="show"/>
+    <field name="last_outcome" optional="show"/>
+    <field name="state"/>
+    <button name="action_open_call_wizard" type="object" string="تواصل" icon="fa-phone" class="btn-primary" attrs="{'invisible':[('state','not in',['new','interested','follow_up','maybe'])]}"/>
+   </tree>
+  </field>
+ </record>
+
+ <!-- ================================ kanban ================================ -->
+ <record id="view_ycc_lead_kanban" model="ir.ui.view">
+  <field name="name">ycc.lead.kanban</field>
+  <field name="model">ycc.lead</field>
+  <field name="arch" type="xml">
+   <kanban default_group_by="state" class="ycc-lead-kanban" quick_create="false" group_create="false" group_delete="false" group_edit="false" records_draggable="false">
+    <field name="name"/><field name="phone"/><field name="agency_id"/><field name="car_desc"/><field name="next_call_at"/>
+    <field name="attempts"/><field name="is_due"/><field name="is_overdue"/><field name="state"/><field name="user_id"/><field name="last_outcome"/>
+    <templates>
+     <t t-name="kanban-box">
+      <div t-attf-class="oe_kanban_global_click ycc-lead-card #{record.is_overdue.raw_value ? 'is-overdue' : (record.is_due.raw_value ? 'is-due' : '')}">
+       <div class="ycc-lead-card-head">
+        <strong class="ycc-lead-card-name"><field name="name"/></strong>
+        <span t-if="record.attempts.raw_value" class="ycc-lead-card-attempts" title="محاولات بدون رد"><i class="fa fa-bell-slash"/> <t t-esc="record.attempts.raw_value"/></span>
+       </div>
+       <div class="ycc-lead-card-line"><i class="fa fa-phone"/> <span dir="ltr"><field name="phone"/></span></div>
+       <div class="ycc-lead-card-line" t-if="record.agency_id.raw_value"><i class="fa fa-building-o"/> <field name="agency_id"/></div>
+       <div class="ycc-lead-card-line" t-if="record.car_desc.raw_value"><i class="fa fa-car"/> <field name="car_desc"/></div>
+       <div class="ycc-lead-card-foot">
+        <span t-if="record.next_call_at.raw_value and ['new','interested','follow_up','maybe'].indexOf(record.state.raw_value) &gt;= 0" class="ycc-lead-card-next"><i class="fa fa-clock-o"/> <field name="next_call_at"/></span>
+        <span class="ycc-lead-card-user"><field name="user_id"/></span>
+       </div>
+       <div class="ycc-lead-card-actions" t-if="['new','interested','follow_up','maybe'].indexOf(record.state.raw_value) &gt;= 0">
+        <a type="object" name="action_open_call_wizard" class="btn btn-sm btn-primary"><i class="fa fa-phone"/> تواصل</a>
+       </div>
+      </div>
+     </t>
+    </templates>
+   </kanban>
+  </field>
+ </record>
+
+ <!-- ================================= form ================================= -->
+ <record id="view_ycc_lead_form" model="ir.ui.view">
+  <field name="name">ycc.lead.form</field>
+  <field name="model">ycc.lead</field>
+  <field name="arch" type="xml">
+   <form string="عميل محتمل" class="ycc-lead-form">
+    <header>
+     <button name="action_open_call_wizard" type="object" string="تواصل الآن" icon="fa-phone" class="btn-primary" attrs="{'invisible':[('is_open','=',False)]}"/>
+     <button name="action_create_booking" type="object" string="تحويل إلى حجز" icon="fa-calendar-plus-o" class="oe_highlight" groups="yousentech_car_appointments.group_ycc_booking" attrs="{'invisible':['|',('is_open','=',False),('appointment_id','!=',False)]}"/>
+     <button name="action_reopen" type="object" string="إعادة فتح" icon="fa-undo" groups="yousentech_car_appointments.group_ycc_lead_manager" attrs="{'invisible':[('state','not in',['not_interested','unreachable'])]}"/>
+     <field name="state" widget="statusbar" statusbar_visible="new,interested,follow_up,maybe,booked"/>
+    </header>
+    <sheet>
+     <field name="is_open" invisible="1"/><field name="is_due" invisible="1"/><field name="is_overdue" invisible="1"/>
+     <div class="oe_button_box" name="button_box">
+      <button name="action_view_appointment" type="object" class="oe_stat_button" icon="fa-calendar-check-o" attrs="{'invisible':[('appointment_id','=',False)]}">
+       <div class="o_stat_info"><span class="o_stat_text">الحجز</span><span class="o_stat_value"><field name="appointment_state"/></span></div>
+      </button>
+     </div>
+     <div class="ycc-lead-alert is-overdue" role="alert" attrs="{'invisible':[('is_overdue','=',False)]}"><i class="fa fa-exclamation-triangle"/> موعد الاتصال متأخر — تواصل مع العميل اليوم.</div>
+     <div class="ycc-lead-alert is-due" role="status" attrs="{'invisible':['|',('is_due','=',False),('is_overdue','=',True)]}"><i class="fa fa-phone"/> حان موعد الاتصال بهذا العميل.</div>
+     <div class="ycc-lead-alert is-dup" role="status" attrs="{'invisible':[('duplicate_info','=',False)]}"><i class="fa fa-clone"/> <field name="duplicate_info" readonly="1" class="oe_inline"/></div>
+     <div class="oe_title">
+      <label for="name" string="اسم العميل"/>
+      <h1><field name="name" placeholder="اسم العميل"/></h1>
+     </div>
+     <group>
+      <group string="العميل">
+       <field name="phone" widget="phone" placeholder="05XXXXXXXX"/>
+       <field name="partner_id" options="{'no_create': True}"/>
+       <field name="agency_id" options="{'no_create': True}"/>
+       <field name="source_note"/>
+       <field name="received_date"/>
+      </group>
+      <group string="المتابعة">
+       <field name="branch_id" context="{'ycc_allowed_only': True}" options="{'no_open': True, 'no_create': True}"/>
+       <field name="user_id" options="{'no_create': True}"/>
+       <field name="next_call_at" attrs="{'invisible':[('is_open','=',False)]}"/>
+       <field name="attempts"/>
+       <field name="last_call_at"/>
+       <field name="last_outcome"/>
+       <field name="lost_reason" attrs="{'invisible':[('state','!=','not_interested')]}"/>
+       <field name="lost_note" attrs="{'invisible':[('state','!=','not_interested')]}"/>
+       <field name="appointment_id" attrs="{'invisible':[('appointment_id','=',False)]}"/>
+      </group>
+      <group string="السيارة والخدمة">
+       <field name="car_desc"/>
+       <field name="car_type_id" options="{'no_create': True}"/>
+       <field name="vehicle_plate"/>
+       <field name="service_id" options="{'no_create': True}"/>
+      </group>
+     </group>
+     <notebook>
+      <page string="سجل التواصل" name="calls">
+       <field name="call_ids">
+        <tree>
+         <field name="create_date"/><field name="user_id"/><field name="channel"/><field name="outcome"/><field name="next_call_at"/><field name="note"/>
+        </tree>
+       </field>
+      </page>
+      <page string="ملاحظات" name="notes"><field name="note" placeholder="أي تفاصيل من الوكالة أو من العميل…"/></page>
+     </notebook>
+    </sheet>
+    <div class="oe_chatter"><field name="message_follower_ids" widget="mail_followers"/><field name="message_ids" widget="mail_thread"/></div>
+   </form>
+  </field>
+ </record>
+
+ <!-- ================================ search ================================ -->
+ <record id="view_ycc_lead_search" model="ir.ui.view">
+  <field name="name">ycc.lead.search</field>
+  <field name="model">ycc.lead</field>
+  <field name="arch" type="xml">
+   <search string="العملاء المحتملون">
+    <field name="name"/><field name="phone"/><field name="agency_id"/><field name="user_id"/>
+    <filter name="due" string="مستحق الاتصال الآن" domain="[('is_due','=',True)]"/>
+    <filter name="overdue" string="متأخر" domain="[('is_overdue','=',True)]"/>
+    <filter name="mine" string="عملائي" domain="[('user_id','=',uid)]"/>
+    <separator/>
+    <filter name="open" string="مفتوح" domain="[('state','in',['new','interested','follow_up','maybe'])]"/>
+    <filter name="new" string="جديد" domain="[('state','=','new')]"/>
+    <filter name="interested" string="مهتم" domain="[('state','=','interested')]"/>
+    <filter name="follow_up" string="يحتاج متابعة" domain="[('state','=','follow_up')]"/>
+    <filter name="maybe" string="محتمل" domain="[('state','=','maybe')]"/>
+    <filter name="booked" string="تم الحجز" domain="[('state','=','booked')]"/>
+    <filter name="lost" string="غير مهتم / تعذر التواصل" domain="[('state','in',['not_interested','unreachable'])]"/>
+    <separator/>
+    <filter name="received_today" string="استُلم اليوم" domain="[('received_date','=',context_today().strftime('%Y-%m-%d'))]"/>
+    <filter name="received" string="تاريخ الاستلام" date="received_date"/>
+    <group expand="0" string="تجميع">
+     <filter name="g_state" string="الحالة" context="{'group_by':'state'}"/>
+     <filter name="g_agency" string="الوكالة / المصدر" context="{'group_by':'agency_id'}"/>
+     <filter name="g_user" string="الموظف" context="{'group_by':'user_id'}"/>
+     <filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/>
+     <filter name="g_received" string="تاريخ الاستلام" context="{'group_by':'received_date:day'}"/>
+     <filter name="g_reason" string="سبب عدم الاهتمام" context="{'group_by':'lost_reason'}"/>
+    </group>
+   </search>
+  </field>
+ </record>
+
+ <!-- ================================ wizards ================================ -->
+ <record id="view_ycc_lead_call_wizard_form" model="ir.ui.view">
+  <field name="name">ycc.lead.call.wizard.form</field>
+  <field name="model">ycc.lead.call.wizard</field>
+  <field name="arch" type="xml">
+   <form string="تسجيل تواصل" class="ycc-feedback-wizard ycc-lead-wizard">
+    <field name="lead_id" invisible="1" force_save="1"/><field name="lead_state" invisible="1"/>
+    <div class="ycc-fb-customer">
+     <span class="ycc-fb-avatar is-lead"><i class="fa fa-user-plus"/></span>
+     <div class="ycc-fb-customer-body">
+      <div class="ycc-fb-name"><field name="name" readonly="1"/></div>
+      <div class="ycc-fb-meta">
+       <span class="ycc-fb-chip"><i class="fa fa-phone"/><field name="phone" widget="phone" readonly="1"/></span>
+       <span class="ycc-fb-chip" attrs="{'invisible':[('agency_id','=',False)]}"><i class="fa fa-building-o"/><field name="agency_id" readonly="1" options="{'no_open': True}"/></span>
+       <span class="ycc-fb-chip" attrs="{'invisible':[('car_desc','=',False)]}"><i class="fa fa-car"/><field name="car_desc" readonly="1"/></span>
+      </div>
+     </div>
+     <div class="ycc-fb-side">
+      <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
+     </div>
+    </div>
+
+    <div class="ycc-fb-step">
+     <div class="ycc-fb-step-title">نتيجة التواصل</div>
+     <field name="outcome" widget="radio" nolabel="1" required="1" class="ycc-fb-tiles ycc-lead-outcome"/>
+    </div>
+
+    <div class="ycc-fb-step">
+     <div class="ycc-fb-step-title">قناة التواصل</div>
+     <field name="channel" widget="radio" nolabel="1" class="ycc-fb-chips"/>
+    </div>
+
+    <div class="ycc-fb-step ycc-lead-next" attrs="{'invisible':[('outcome','not in',['interested','callback','maybe'])]}">
+     <div class="ycc-fb-step-title">موعد الاتصال القادم <small class="ycc-fb-required">إجباري</small></div>
+     <field name="next_call_at" nolabel="1" attrs="{'required':[('outcome','in',['interested','callback','maybe'])]}"/>
+    </div>
+
+    <div class="ycc-fb-step" attrs="{'invisible':[('outcome','!=','not_interested')]}">
+     <div class="ycc-fb-step-title">سبب عدم الاهتمام <small class="ycc-fb-required">إجباري</small></div>
+     <field name="lost_reason" widget="radio" nolabel="1" class="ycc-fb-chips ycc-lead-reasons" attrs="{'required':[('outcome','=','not_interested')]}"/>
+    </div>
+
+    <div class="ycc-fb-step">
+     <div class="ycc-fb-step-title">ملاحظات</div>
+     <field name="note" nolabel="1" placeholder="ماذا قال العميل؟"/>
+    </div>
+
+    <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> «لم يرد» يعيد العميل للمتابعة تلقائيًا حسب إعداد الفرع، وبعد آخر محاولة يصبح «تعذر التواصل» · «مهتم — احجز الآن» يفتح حجزًا جديدًا ببيانات العميل.</div>
+    <footer>
+     <button name="action_apply" type="object" string="حفظ التواصل" class="btn-primary" icon="fa-check"/>
+     <button string="إلغاء" special="cancel" class="btn-secondary"/>
+    </footer>
+   </form>
+  </field>
+ </record>
+
+ <record id="view_ycc_lead_import_wizard_form" model="ir.ui.view">
+  <field name="name">ycc.lead.import.wizard.form</field>
+  <field name="model">ycc.lead.import.wizard</field>
+  <field name="arch" type="xml">
+   <form string="استيراد قائمة عملاء محتملين" class="ycc-lead-import">
+    <field name="state" invisible="1"/>
+    <div attrs="{'invisible':[('state','!=','upload')]}">
+     <div class="ycc-lead-import-hint">
+      <i class="fa fa-file-excel-o"/>
+      <div>
+       <strong>ارفع قائمة الوكالة كما هي (Excel أو CSV)</strong>
+       <small>الأعمدة المعروفة: <b>الاسم</b>، <b>الجوال</b> (إجباري)، <b>السيارة</b>، <b>اللوحة</b>، <b>ملاحظات</b>. بدون عناوين يُقرأ الترتيب: الاسم، الجوال، السيارة، ملاحظات.
+       الأرقام تُوحّد تلقائيًا إلى 05XXXXXXXX. <a href="/yousentech_car_appointments/static/templates/leads_template.csv" download="leads_template.csv">تنزيل نموذج</a></small>
+      </div>
+     </div>
+     <group>
+      <group>
+       <field name="file" filename="filename" required="1"/><field name="filename" invisible="1"/>
+       <field name="agency_id" options="{'no_create': True}"/>
+       <field name="source_note"/>
+       <field name="received_date"/>
+      </group>
+      <group>
+       <field name="allowed_branch_ids" invisible="1"/>
+       <field name="branch_id" options="{'no_open': True, 'no_create': True}"/>
+       <field name="assign_mode" widget="radio"/>
+       <field name="user_id" options="{'no_create': True}" attrs="{'invisible':[('assign_mode','!=','user')],'required':[('assign_mode','=','user')]}"/>
+       <field name="skip_duplicates"/>
+      </group>
+     </group>
+    </div>
+    <div attrs="{'invisible':[('state','!=','done')]}">
+     <div class="ycc-lead-import-result">
+      <div class="is-ok"><strong><field name="result_created"/></strong><small>أُضيف</small></div>
+      <div class="is-dup"><strong><field name="result_duplicates"/></strong><small>مكرر — تُجوهل</small></div>
+      <div class="is-bad"><strong><field name="result_invalid"/></strong><small>رقم غير صالح</small></div>
+     </div>
+     <field name="result_details" nolabel="1" readonly="1" attrs="{'invisible':[('result_details','=',False)]}"/>
+    </div>
+    <footer>
+     <button name="action_import" type="object" string="استيراد" class="btn-primary" icon="fa-upload" attrs="{'invisible':[('state','!=','upload')]}"/>
+     <button name="action_open_leads" type="object" string="عرض المتابعات" class="btn-primary" attrs="{'invisible':[('state','!=','done')]}"/>
+     <button string="إغلاق" special="cancel" class="btn-secondary"/>
+    </footer>
+   </form>
+  </field>
+ </record>
+
+ <!-- ================================ actions ================================ -->
+ <record id="action_ycc_lead_due" model="ir.actions.act_window">
+  <field name="name">متابعات اليوم</field>
+  <field name="res_model">ycc.lead</field>
+  <field name="view_mode">tree,kanban,form</field>
+  <field name="search_view_id" ref="view_ycc_lead_search"/>
+  <field name="context">{'search_default_due': 1, 'search_default_mine': 1}</field>
+  <field name="help" type="html"><p class="o_view_nocontent_smiling_face">لا توجد اتصالات مستحقة الآن 🎉</p><p>العملاء المحتملون الذين حان موعد الاتصال بهم يظهرون هنا.</p></field>
+ </record>
+ <record id="action_ycc_lead" model="ir.actions.act_window">
+  <field name="name">العملاء المحتملون</field>
+  <field name="res_model">ycc.lead</field>
+  <field name="view_mode">kanban,tree,form</field>
+  <field name="search_view_id" ref="view_ycc_lead_search"/>
+  <field name="help" type="html"><p class="o_view_nocontent_smiling_face">أضف أول عميل محتمل</p><p>أو استورد قائمة الوكالة من «استيراد قائمة عملاء». العملاء المحتملون لا يؤثرون على الطاقة الاستيعابية حتى يتحولوا إلى حجز.</p></field>
+ </record>
+ <record id="action_ycc_lead_import" model="ir.actions.act_window">
+  <field name="name">استيراد قائمة عملاء</field>
+  <field name="res_model">ycc.lead.import.wizard</field>
+  <field name="view_mode">form</field>
+  <field name="target">new</field>
+ </record>
+ <record id="view_ycc_lead_call_tree" model="ir.ui.view">
+  <field name="name">ycc.lead.call.tree</field>
+  <field name="model">ycc.lead.call</field>
+  <field name="arch" type="xml">
+   <tree string="سجل التواصل" create="false" edit="false">
+    <field name="create_date"/><field name="lead_id"/><field name="agency_id"/><field name="branch_id" optional="hide"/>
+    <field name="user_id"/><field name="channel"/><field name="outcome"/><field name="next_call_at"/><field name="note"/>
+   </tree>
+  </field>
+ </record>
+ <record id="view_ycc_lead_call_search" model="ir.ui.view">
+  <field name="name">ycc.lead.call.search</field>
+  <field name="model">ycc.lead.call</field>
+  <field name="arch" type="xml">
+   <search string="سجل التواصل">
+    <field name="lead_id"/><field name="user_id"/><field name="agency_id"/>
+    <filter name="today" string="اليوم" domain="[('create_date','&gt;=',context_today().strftime('%Y-%m-%d 00:00:00'))]"/>
+    <filter name="date" string="التاريخ" date="create_date"/>
+    <group expand="0" string="تجميع">
+     <filter name="g_user" string="الموظف" context="{'group_by':'user_id'}"/>
+     <filter name="g_outcome" string="النتيجة" context="{'group_by':'outcome'}"/>
+     <filter name="g_agency" string="الوكالة / المصدر" context="{'group_by':'agency_id'}"/>
+     <filter name="g_day" string="اليوم" context="{'group_by':'create_date:day'}"/>
+    </group>
+   </search>
+  </field>
+ </record>
+ <record id="action_ycc_lead_call" model="ir.actions.act_window">
+  <field name="name">سجل التواصل</field>
+  <field name="res_model">ycc.lead.call</field>
+  <field name="view_mode">tree,pivot,graph</field>
+  <field name="search_view_id" ref="view_ycc_lead_call_search"/>
+ </record>
+
+ <!-- ================================= menus ================================= -->
+ <menuitem id="menu_ycc_lead_root" name="العملاء المحتملون" parent="qimamhd_wo_v3.work_order_operation_menu" sequence="79"
+           groups="yousentech_car_appointments.group_ycc_lead"/>
+ <menuitem id="menu_ycc_lead_due" name="متابعات اليوم" parent="menu_ycc_lead_root" action="action_ycc_lead_due" sequence="1"/>
+ <menuitem id="menu_ycc_lead_all" name="كل العملاء المحتملين" parent="menu_ycc_lead_root" action="action_ycc_lead" sequence="2"/>
+ <menuitem id="menu_ycc_lead_import" name="استيراد قائمة عملاء" parent="menu_ycc_lead_root" action="action_ycc_lead_import" sequence="3"/>
+ <menuitem id="menu_ycc_lead_calls" name="سجل التواصل" parent="menu_ycc_lead_root" action="action_ycc_lead_call" sequence="4"/>
+
+ <!-- ===================== branch settings (lead managers only) ===================== -->
+ <record id="view_ycc_branch_form_leads" model="ir.ui.view">
+  <field name="name">ycc.branch.form.leads</field>
+  <field name="model">ycc.branch</field>
+  <field name="inherit_id" ref="yousentech_car_appointments.view_ycc_branch_form"/>
+  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_lead_manager'))]"/>
+  <field name="arch" type="xml">
+   <xpath expr="//field[@name='arrival_order_alert_minutes']" position="after">
+    <field name="lead_max_attempts"/>
+    <field name="lead_retry_days"/>
+   </xpath>
+  </field>
+ </record>
+
+ <!-- ===================== booking form: source lead (lead users only) ===================== -->
+ <record id="view_ycc_appointment_form_lead" model="ir.ui.view">
+  <field name="name">ycc.appointment.form.lead</field>
+  <field name="model">ycc.appointment</field>
+  <field name="inherit_id" ref="yousentech_car_appointments.view_ycc_appointment_form"/>
+  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_lead'))]"/>
+  <field name="arch" type="xml">
+   <xpath expr="//group/field[@name='phone']" position="before">
+    <field name="ycc_lead_id" readonly="1" attrs="{'invisible':[('ycc_lead_id','=',False)]}"/>
+   </xpath>
+  </field>
+ </record>
+</odoo>

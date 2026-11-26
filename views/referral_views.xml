@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+ <!-- V6.75: referral program — configuration, codes, referrals, rewards -->
+
+ <!-- ============================== configuration ============================== -->
+ <record id="view_ycc_referral_config_form" model="ir.ui.view">
+  <field name="name">ycc.referral.config.form</field>
+  <field name="model">ycc.referral.config</field>
+  <field name="arch" type="xml">
+   <form string="تهيئة برنامج الإحالة" create="false" delete="false" class="ycc-referral-config">
+    <header>
+     <button name="action_run_now" type="object" string="تشغيل الدورة الآن" icon="fa-refresh" help="إصدار الأكواد للفواتير المقفلة، تأهيل الإحالات، وإنهاء المكافآت المنتهية — نفس المهمة المجدولة كل ساعة."/>
+    </header>
+    <sheet>
+     <div class="oe_button_box" name="button_box">
+      <button name="action_view_codes" type="object" class="oe_stat_button" icon="fa-ticket"><field name="codes_count" widget="statinfo" string="أكواد صادرة"/></button>
+      <button name="action_view_referrals" type="object" class="oe_stat_button" icon="fa-share-alt"><field name="referrals_count" widget="statinfo" string="إحالات"/></button>
+      <button name="action_view_referrals" type="object" class="oe_stat_button" icon="fa-check-circle"><field name="qualified_count" widget="statinfo" string="مؤهلة"/></button>
+      <button name="action_view_rewards" type="object" class="oe_stat_button" icon="fa-star"><field name="rewards_available" widget="statinfo" string="مكافآت متاحة"/></button>
+     </div>
+     <div class="oe_title">
+      <label for="name" string="اسم البرنامج"/>
+      <h1><field name="name" placeholder="مثال: سفراء Pro Master"/></h1>
+     </div>
+     <div class="ycc-ref-toggle">
+      <field name="program_active" widget="boolean_toggle"/>
+      <label for="program_active" string="تفعيل البرنامج"/>
+      <span class="ycc-ref-toggle-hint" attrs="{'invisible':[('program_active','=',True)]}">البرنامج متوقف: لا تصدر أكواد ولا تُقبل أكواد في الحجوزات الجديدة.</span>
+     </div>
+
+     <div class="ycc-ref-summary">
+      <div class="ycc-ref-summary-item is-friend"><i class="fa fa-gift"/><div><small>يحصل الصديق على</small><strong><field name="benefit_label"/></strong></div></div>
+      <div class="ycc-ref-summary-item is-reward"><i class="fa fa-star"/><div><small>ويحصل العميل المُحيل على</small><strong><field name="reward_label"/></strong></div></div>
+     </div>
+
+     <div class="ycc-ref-steps">
+      <div class="ycc-ref-steps-title"><i class="fa fa-road"/> آلية البرنامج خطوة بخطوة</div>
+      <ol>
+       <li><b>إصدار الكود:</b> عند إقفال فاتورة العميل يصدر له كود خاص تلقائيًا (المهمة المجدولة كل ساعة، أو زر «تشغيل الدورة الآن»).</li>
+       <li><b>إرسال الكود:</b> تُجهز رسالة الكود للعميل حسب «نص رسالة الكود»، ويمكن إعادة إرسالها من الحجز أو من شاشة الأكواد.</li>
+       <li><b>استخدام الكود:</b> عند حجز الصديق يُدخل الموظف الكود في حقل «كود الإحالة»؛ يتحقق النظام من صلاحيته وعدد الاستخدامات وأن الصديق ليس صاحب الكود (وأنه عميل جديد إذا فُعّل الخيار).</li>
+       <li><b>ميزة الصديق:</b> يظهر في الحجز وفي أمر التركيب شريط «عميل بإحالة» بالميزة المستحقة، ويطبقها الموظف في بنود الأمر ضمن صلاحيات الخصم المعتادة.</li>
+       <li><b>استحقاق المكافأة:</b> بعد ترحيل فاتورة الصديق (وبلوغها الحد الأدنى إن وُجد) تُضاف مكافأة للعميل المُحيل حسب طريقة الحساب.</li>
+       <li><b>صرف المكافأة:</b> الرصيد يُستخدم من أمر تركيب العميل المُحيل في زيارته القادمة بزر «استخدام رصيد الإحالة»، أو يُسجل مدير المواعيد صرفها نقدًا.</li>
+      </ol>
+     </div>
+
+     <group>
+      <group string="١. ميزة الصديق">
+       <field name="friend_benefit_type" widget="radio"/>
+       <field name="friend_benefit_value" attrs="{'invisible':[('friend_benefit_type','=','free_service')]}"/>
+       <field name="friend_free_service" attrs="{'invisible':[('friend_benefit_type','!=','free_service')],'required':[('friend_benefit_type','=','free_service')]}"/>
+       <field name="friend_new_only"/>
+       <field name="friend_min_invoice"/>
+      </group>
+      <group string="٢. مكافأة العميل المُحيل">
+       <field name="reward_type" widget="radio"/>
+       <field name="reward_basis" widget="radio"/>
+       <field name="reward_value"/>
+       <field name="reward_amount_base" widget="radio" attrs="{'invisible':[('reward_basis','!=','percentage')]}"/>
+       <field name="reward_cap"/>
+      </group>
+     </group>
+     <group>
+      <group string="٣. طريقة المشاركة">
+       <field name="delivery_mode" widget="radio"/>
+       <field name="code_prefix"/>
+       <field name="code_length"/>
+      </group>
+      <group string="٤. مدة الصلاحية والحدود">
+       <field name="code_validity_days"/>
+       <field name="max_uses"/>
+       <field name="reward_validity_days"/>
+      </group>
+     </group>
+     <group>
+      <group string="الفروع المشمولة">
+       <field name="branch_ids" widget="many2many_tags" nolabel="1" placeholder="جميع الفروع" options="{'no_create': True}" colspan="2"/>
+      </group>
+      <group string="نص رسالة الكود">
+       <field name="message_template" nolabel="1" colspan="2"/>
+       <div class="ycc-ref-vars" colspan="2">المتغيرات: <code>{customer}</code> <code>{program}</code> <code>{code}</code> <code>{benefit}</code> <code>{reward}</code> <code>{link}</code> <code>{expiry}</code></div>
+      </group>
+     </group>
+     <field name="company_id" invisible="1"/>
+    </sheet>
+   </form>
+  </field>
+ </record>
+
+ <record id="action_ycc_referral_config" model="ir.actions.server">
+  <field name="name">تهيئة برنامج الإحالة</field>
+  <field name="model_id" ref="model_ycc_referral_config"/>
+  <field name="state">code</field>
+  <field name="code">action = model._ycc_open_config()</field>
+  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_referral_manager'))]"/>
+ </record>
+
+ <!-- ================================== codes ================================== -->
+ <record id="view_ycc_referral_code_tree" model="ir.ui.view">
+  <field name="name">ycc.referral.code.tree</field>
+  <field name="model">ycc.referral.code</field>
+  <field name="arch" type="xml">
+   <tree string="أكواد الإحالة" create="false" decoration-muted="state == 'disabled'">
+    <field name="name"/>
+    <field name="partner_id"/>
+    <field name="phone"/>
+    <field name="branch_id" optional="show"/>
+    <field name="issued_on"/>
+    <field name="expires_on"/>
+    <field name="uses_count"/>
+    <field name="qualified_count"/>
+    <field name="balance"/>
+    <field name="last_sent_at" optional="hide"/>
+    <field name="state"/>
+   </tree>
+  </field>
+ </record>
+ <record id="view_ycc_referral_code_form" model="ir.ui.view">
+  <field name="name">ycc.referral.code.form</field>
+  <field name="model">ycc.referral.code</field>
+  <field name="arch" type="xml">
+   <form string="كود إحالة" create="false" edit="false">
+    <header>
+     <button name="action_send" type="object" string="إرسال الكود للعميل" icon="fa-paper-plane" class="btn-primary" groups="yousentech_car_appointments.group_ycc_referral" attrs="{'invisible':[('state','!=','active')]}"/>
+     <button name="action_disable" type="object" string="إيقاف الكود" groups="yousentech_car_appointments.group_ycc_referral_manager" attrs="{'invisible':[('state','!=','active')]}" confirm="إيقاف كود الإحالة؟ لن يُقبل في الحجوزات الجديدة."/>
+     <button name="action_enable" type="object" string="تفعيل الكود" groups="yousentech_car_appointments.group_ycc_referral_manager" attrs="{'invisible':[('state','=','active')]}"/>
+     <field name="state" widget="statusbar"/>
+    </header>
+    <sheet>
+     <div class="oe_title"><h1 class="ycc-ref-code"><field name="name"/></h1>
+      <div class="text-danger" attrs="{'invisible':[('is_expired','=',False)]}"><i class="fa fa-clock-o"/> انتهت صلاحية الكود</div>
+     </div>
+     <group>
+      <group string="العميل المُحيل">
+       <field name="partner_id" options="{'no_open': True}"/>
+       <field name="phone"/>
+       <field name="source_appointment_id"/>
+       <field name="branch_id" options="{'no_open': True}"/>
+      </group>
+      <group string="الصلاحية والاستخدام">
+       <field name="issued_on"/><field name="expires_on"/><field name="is_expired" invisible="1"/>
+       <field name="uses_count"/><field name="qualified_count"/><field name="balance"/>
+       <field name="share_url" widget="url" attrs="{'invisible':[('share_url','=',False)]}"/>
+       <field name="last_sent_at"/>
+      </group>
+     </group>
+     <field name="referral_ids" readonly="1">
+      <tree><field name="appointment_id"/><field name="friend_partner_id"/><field name="branch_id"/><field name="state"/><field name="friend_invoice_amount"/><field name="reward_amount"/><field name="reject_reason"/></tree>
+     </field>
+    </sheet>
+    <div class="oe_chatter"><field name="message_follower_ids" widget="mail_followers"/><field name="message_ids" widget="mail_thread"/></div>
+   </form>
+  </field>
+ </record>
+ <record id="view_ycc_referral_code_search" model="ir.ui.view">
+  <field name="name">ycc.referral.code.search</field>
+  <field name="model">ycc.referral.code</field>
+  <field name="arch" type="xml">
+   <search string="أكواد الإحالة">
+    <field name="name"/><field name="partner_id"/><field name="phone"/>
+    <filter name="active_codes" string="فعّالة" domain="[('state','=','active')]"/>
+    <filter name="disabled" string="موقوفة" domain="[('state','=','disabled')]"/>
+    <group expand="0" string="تجميع"><filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/></group>
+   </search>
+  </field>
+ </record>
+ <record id="action_ycc_referral_code" model="ir.actions.act_window">
+  <field name="name">أكواد الإحالة</field>
+  <field name="res_model">ycc.referral.code</field>
+  <field name="view_mode">tree,form</field>
+  <field name="search_view_id" ref="view_ycc_referral_code_search"/>
+  <field name="help" type="html"><p class="o_view_nocontent_smiling_face">لا توجد أكواد إحالة بعد</p><p>يصدر لكل عميل كود خاص بعد إقفال فاتورته، عند تفعيل البرنامج من «تهيئة برنامج الإحالة».</p></field>
+ </record>
+
+ <!-- ================================ referrals ================================ -->
+ <record id="view_ycc_referral_tree" model="ir.ui.view">
+  <field name="name">ycc.referral.tree</field>
+  <field name="model">ycc.referral</field>
+  <field name="arch" type="xml">
+   <tree string="الإحالات" create="false" decoration-success="state == 'qualified'" decoration-muted="state in ('cancelled','rejected')" decoration-info="state == 'pending'">
+    <field name="create_date" string="التاريخ"/>
+    <field name="code_id"/>
+    <field name="referrer_id"/>
+    <field name="friend_partner_id"/>
+    <field name="appointment_id"/>
+    <field name="branch_id"/>
+    <field name="benefit_label"/>
+    <field name="friend_invoice_amount" sum="الإجمالي"/>
+    <field name="reward_amount" sum="الإجمالي"/>
+    <field name="state"/>
+   </tree>
+  </field>
+ </record>
+ <record id="view_ycc_referral_form" model="ir.ui.view">
+  <field name="name">ycc.referral.form</field>
+  <field name="model">ycc.referral</field>
+  <field name="arch" type="xml">
+   <form string="إحالة" create="false" edit="false">
+    <header>
+     <button name="action_cancel" type="object" string="إلغاء الإحالة" groups="yousentech_car_appointments.group_ycc_referral_manager" attrs="{'invisible':[('state','!=','pending')]}" confirm="إلغاء هذه الإحالة؟"/>
+     <field name="state" widget="statusbar" statusbar_visible="pending,qualified"/>
+    </header>
+    <sheet>
+     <div class="oe_title"><h2><field name="name"/></h2></div>
+     <group>
+      <group string="الإحالة"><field name="code_id"/><field name="referrer_id" options="{'no_open': True}"/><field name="benefit_label"/><field name="reject_reason" attrs="{'invisible':[('reject_reason','=',False)]}"/></group>
+      <group string="الصديق"><field name="friend_partner_id" options="{'no_open': True}"/><field name="appointment_id"/><field name="installation_order_id"/><field name="branch_id" options="{'no_open': True}"/></group>
+      <group string="الاستحقاق"><field name="friend_invoice_id"/><field name="friend_invoice_amount"/><field name="reward_id"/><field name="reward_amount"/></group>
+     </group>
+    </sheet>
+    <div class="oe_chatter"><field name="message_follower_ids" widget="mail_followers"/><field name="message_ids" widget="mail_thread"/></div>
+   </form>
+  </field>
+ </record>
+ <record id="view_ycc_referral_search" model="ir.ui.view">
+  <field name="name">ycc.referral.search</field>
+  <field name="model">ycc.referral</field>
+  <field name="arch" type="xml">
+   <search string="الإحالات">
+    <field name="code_id"/><field name="referrer_id"/><field name="friend_partner_id"/><field name="appointment_id"/>
+    <filter name="pending" string="بانتظار فاتورة الصديق" domain="[('state','=','pending')]"/>
+    <filter name="qualified" string="مؤهلة" domain="[('state','=','qualified')]"/>
+    <filter name="not_ok" string="ملغاة / غير مؤهلة" domain="[('state','in',['cancelled','rejected'])]"/>
+    <group expand="0" string="تجميع">
+     <filter name="g_referrer" string="العميل المُحيل" context="{'group_by':'referrer_id'}"/>
+     <filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/>
+     <filter name="g_state" string="الحالة" context="{'group_by':'state'}"/>
+    </group>
+   </search>
+  </field>
+ </record>
+ <record id="action_ycc_referral" model="ir.actions.act_window">
+  <field name="name">الإحالات</field>
+  <field name="res_model">ycc.referral</field>
+  <field name="view_mode">tree,form</field>
+  <field name="search_view_id" ref="view_ycc_referral_search"/>
+  <field name="help" type="html"><p class="o_view_nocontent_smiling_face">لا توجد إحالات بعد</p><p>تُسجل الإحالة عند إدخال «كود الإحالة» في حجز العميل الجديد.</p></field>
+ </record>
+
+ <!-- ================================= rewards ================================= -->
+ <record id="view_ycc_referral_reward_tree" model="ir.ui.view">
+  <field name="name">ycc.referral.reward.tree</field>
+  <field name="model">ycc.referral.reward</field>
+  <field name="arch" type="xml">
+   <tree string="مكافآت الإحالة" create="false" decoration-success="state == 'available'" decoration-muted="state in ('used','paid','expired')">
+    <field name="create_date" string="تاريخ الاستحقاق"/>
+    <field name="partner_id"/>
+    <field name="friend_partner_id"/>
+    <field name="reward_type"/>
+    <field name="amount" sum="الإجمالي"/>
+    <field name="expires_on"/>
+    <field name="used_order_id" optional="show"/>
+    <field name="used_by" optional="hide"/>
+    <field name="state"/>
+   </tree>
+  </field>
+ </record>
+ <record id="view_ycc_referral_reward_form" model="ir.ui.view">
+  <field name="name">ycc.referral.reward.form</field>
+  <field name="model">ycc.referral.reward</field>
+  <field name="arch" type="xml">
+   <form string="مكافأة إحالة" create="false" edit="false">
+    <header>
+     <button name="action_mark_paid" type="object" string="تسجيل الصرف نقدًا" icon="fa-money" class="btn-primary" groups="yousentech_car_appointments.group_ycc_referral_manager" attrs="{'invisible':['|',('state','!=','available'),('reward_type','!=','cash')]}" confirm="تأكيد صرف المكافأة للعميل نقدًا؟"/>
+     <field name="state" widget="statusbar" statusbar_visible="available,used,paid"/>
+    </header>
+    <sheet>
+     <group>
+      <group><field name="partner_id" options="{'no_open': True}"/><field name="friend_partner_id" options="{'no_open': True}"/><field name="referral_id"/><field name="company_id" invisible="1"/></group>
+      <group><field name="reward_type"/><field name="amount"/><field name="expires_on"/><field name="used_order_id"/><field name="used_at"/><field name="used_by" options="{'no_open': True}"/></group>
+     </group>
+    </sheet>
+    <div class="oe_chatter"><field name="message_follower_ids" widget="mail_followers"/><field name="message_ids" widget="mail_thread"/></div>
+   </form>
+  </field>
+ </record>
+ <record id="view_ycc_referral_reward_search" model="ir.ui.view">
+  <field name="name">ycc.referral.reward.search</field>
+  <field name="model">ycc.referral.reward</field>
+  <field name="arch" type="xml">
+   <search string="مكافآت الإحالة">
+    <field name="partner_id"/>
+    <filter name="available" string="متاحة" domain="[('state','=','available')]"/>
+    <filter name="cash_due" string="نقدية بانتظار الصرف" domain="[('state','=','available'),('reward_type','=','cash')]"/>
+    <filter name="closed" string="مستخدمة / مصروفة" domain="[('state','in',['used','paid'])]"/>
+    <group expand="0" string="تجميع"><filter name="g_partner" string="العميل" context="{'group_by':'partner_id'}"/><filter name="g_state" string="الحالة" context="{'group_by':'state'}"/></group>
+   </search>
+  </field>
+ </record>
+ <record id="action_ycc_referral_reward" model="ir.actions.act_window">
+  <field name="name">مكافآت الإحالة</field>
+  <field name="res_model">ycc.referral.reward</field>
+  <field name="view_mode">tree,form</field>
+  <field name="search_view_id" ref="view_ycc_referral_reward_search"/>
+  <field name="context">{'search_default_available': 1}</field>
+ </record>
+
+ <!-- ================================== menus ================================== -->
+ <menuitem id="menu_ycc_referral_root" name="برنامج الإحالة" parent="qimamhd_wo_v3.work_order_operation_menu" sequence="83"
+           groups="yousentech_car_appointments.group_ycc_referral"/>
+ <menuitem id="menu_ycc_referral_codes" name="أكواد الإحالة" parent="menu_ycc_referral_root" action="action_ycc_referral_code" sequence="1"/>
+ <menuitem id="menu_ycc_referral_list" name="الإحالات" parent="menu_ycc_referral_root" action="action_ycc_referral" sequence="2"/>
+ <menuitem id="menu_ycc_referral_rewards" name="مكافآت الإحالة" parent="menu_ycc_referral_root" action="action_ycc_referral_reward" sequence="3"/>
+ <menuitem id="menu_ycc_referral_config" name="تهيئة برنامج الإحالة" parent="qimamhd_wo_v3.work_order_setup_menu" action="action_ycc_referral_config" sequence="82"
+           groups="yousentech_car_appointments.group_ycc_referral_manager"/>
+
+ <!-- ======================== booking form: referral (V6.76) ======================== -->
+ <record id="view_ycc_appointment_form_referral" model="ir.ui.view">
+  <field name="name">ycc.appointment.form.referral</field>
+  <field name="model">ycc.appointment</field>
+  <field name="inherit_id" ref="yousentech_car_appointments.view_ycc_appointment_form"/>
+  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_referral'))]"/>
+  <field name="arch" type="xml">
+   <xpath expr="//button[@name='action_open_feedback']" position="after">
+    <button name="action_send_referral_code" string="إرسال كود الإحالة" type="object" icon="fa-gift" attrs="{'invisible':['|',('partner_referral_code_id','=',False),('state','not in',['installation_created','inspection_completed'])]}"/>
+   </xpath>
+   <xpath expr="//group/field[@name='phone']" position="after">
+    <field name="referral_code" placeholder="إن وُجد" class="ycc-referral-code-input" attrs="{'readonly':['&amp;',('installation_order_id','!=',False),('ycc_is_manager','=',False)]}"/>
+   </xpath>
+   <xpath expr="//div[@name='button_box']" position="before">
+    <field name="referral_state" invisible="1"/><field name="partner_referral_balance" invisible="1"/><field name="partner_referral_code_id" invisible="1"/>
+    <div class="ycc-referral-alert is-friend" role="status" attrs="{'invisible':['|',('referral_state','=',False),('referral_state','in',['cancelled','rejected'])]}"><span class="fa fa-gift"/><div><strong>عميل بإحالة — <field name="referral_benefit" readonly="1" class="oe_inline"/></strong><small>المُحيل: <field name="referral_referrer_id" readonly="1" options="{'no_open': True}" class="oe_inline"/>. طبّق الميزة في أمر التركيب.</small></div></div>
+    <div class="ycc-referral-alert is-balance" role="status" attrs="{'invisible':[('partner_referral_balance','&lt;=',0)]}"><span class="fa fa-star"/><div><strong>للعميل رصيد مكافآت إحالة: <field name="partner_referral_balance" readonly="1" class="oe_inline"/> ريال</strong><small>يُستخدم من أمر التركيب عبر زر «استخدام رصيد الإحالة».</small></div></div>
+   </xpath>
+  </field>
+ </record>
+
+ <!-- ===================== installation order: referral banner ===================== -->
+ <record id="view_ycc_installation_order_referral" model="ir.ui.view">
+  <field name="name">wo.installation.order.mst.ycc.referral</field>
+  <field name="model">wo.installation.order.mst</field>
+  <field name="inherit_id" ref="qimamhd_wo_v3.wo_installation_order_view"/>
+  <field name="priority">91</field>
+  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_referral'))]"/>
+  <field name="arch" type="xml">
+   <xpath expr="//form/sheet/group[1]" position="before">
+    <field name="ycc_referral_benefit" invisible="1"/><field name="ycc_referral_balance" invisible="1"/><field name="ycc_referral_used" invisible="1"/>
+    <div class="ycc-referral-alert is-friend" role="status" attrs="{'invisible':[('ycc_referral_benefit','=',False)]}">
+     <span class="fa fa-gift"/>
+     <div><strong>عميل بإحالة: <field name="ycc_referral_benefit" readonly="1" class="oe_inline"/></strong>
+      <small>كود الإحالة <field name="ycc_referral_code" readonly="1" class="oe_inline"/> — طبّق الميزة في بنود الأمر ضمن صلاحيات الخصم المعتادة.</small></div>
+    </div>
+    <div class="ycc-referral-alert is-balance" role="status" attrs="{'invisible':[('ycc_referral_balance','&lt;=',0)]}">
+     <span class="fa fa-star"/>
+     <div><strong>رصيد مكافآت إحالة متاح للعميل: <field name="ycc_referral_balance" readonly="1" class="oe_inline"/> ريال</strong>
+      <small>اضغط «استخدام رصيد الإحالة» ثم طبّق المبلغ خصمًا في بنود الأمر.</small></div>
+     <button name="action_ycc_use_referral_rewards" type="object" string="استخدام رصيد الإحالة" class="btn btn-primary btn-sm" icon="fa-check"
+             groups="yousentech_car_appointments.group_ycc_referral"
+             confirm="سيُسجل استخدام كامل رصيد الإحالة المتاح على هذا الأمر. متابعة؟"/>
+    </div>
+    <div class="ycc-referral-alert is-used" role="status" attrs="{'invisible':[('ycc_referral_used','&lt;=',0)]}">
+     <span class="fa fa-check-circle"/>
+     <div><strong>استُخدم رصيد إحالة على هذا الأمر: <field name="ycc_referral_used" readonly="1" class="oe_inline"/> ريال</strong>
+      <small>تأكد من تطبيق المبلغ خصمًا في بنود الأمر.</small></div>
+     <button name="action_ycc_release_referral_rewards" type="object" string="إرجاع الرصيد" class="btn btn-secondary btn-sm"
+             groups="yousentech_car_appointments.group_ycc_referral_manager" confirm="إرجاع رصيد الإحالة إلى العميل؟"/>
+    </div>
+   </xpath>
+  </field>
+ </record>
+</odoo>

@@ -30,4 +30,25 @@
         <field name="perm_create" eval="True"/>
         <field name="perm_unlink" eval="True"/>
     </record>
+    <!-- V6.76: potential customers follow their branch. -->
+    <record id="ycc_lead_allowed_branch_rule" model="ir.rule">
+        <field name="name">Potential Customers - Allowed Branches</field>
+        <field name="model_id" ref="model_ycc_lead"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('custom_branch_id', 'in', user.allowed_branch_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+    <record id="ycc_lead_call_allowed_branch_rule" model="ir.rule">
+        <field name="name">Potential Customer Calls - Allowed Branches</field>
+        <field name="model_id" ref="model_ycc_lead_call"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('custom_branch_id', 'in', user.allowed_branch_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
 </odoo>
