@@ -279,9 +279,8 @@ class YCCFeedbackWizard(models.TransientModel):
         for wiz in self:
             rec = wiz.feedback_id.sudo()
             wiz.review_link_ready = bool(rec.custom_branch_id.ycc_google_review_url)
-            message = rec._review_message() if wiz.review_link_ready else ''
-            link = rec.custom_branch_id.ycc_google_review_url or ''
-            wiz.review_preview = (message.replace(link, '').strip(' :') if link else message) or False
+            # full message as the customer will receive it, link included
+            wiz.review_preview = (rec._review_message() if wiz.review_link_ready else '') or False
 
     def _reopen(self):
         return {'type': 'ir.actions.act_window', 'name': _('تجربة العميل — %s') % (self.partner_id.name or ''),
