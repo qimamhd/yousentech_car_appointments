@@ -188,7 +188,8 @@ class YCCLead(models.Model):
                                              ('state', 'in', OPEN_STATES)])
                 if others:
                     info.append(_('الرقم موجود في %s عميل محتمل مفتوح آخر') % len(others))
-                bookings = Appt.search_count([('phone', '=', phone), ('state', 'not in', ('cancelled', 'expired'))])
+                bookings = Appt.search_count([('phone', '=', phone), ('state', 'not in', ('cancelled', 'expired')),
+                                              ('id', '!=', rec.appointment_id.id or 0)])
                 if bookings:
                     info.append(_('للرقم %s حجز سابق في نظام المواعيد') % bookings)
             rec.duplicate_info = ' · '.join(info) or False
@@ -254,10 +255,19 @@ class YCCLead(models.Model):
                     'view_mode': 'form', 'target': 'current'}
         if self.state not in OPEN_STATES and self.state != 'booked':
             raise UserError(_('أعد فتح العميل المحتمل قبل تحويله إلى حجز.'))
-        self._ensure_partner()
-        return {'type': 'ir.actions.act_window', 'name': _('حجز جديد — %s') % self.name,
-                'res_model': 'ycc.appointment', 'view_mode': 'form', 'target': 'current',
-                'context': {'ycc_lead_id': self.id}}
+        config = self._booking_config()
+        view = self.env.ref('yousentech_car_appointments.view_ycc_lead_booking_wizard_form')
+        return {'type': 'ir.actions.act_window', 'name': _('حجز موعد — %s') % self.name,
+                'res_model': 'ycc.lead.booking.wizard', 'view_mode': 'form', 'views': [(view.id, 'form')],
+                'target': 'new', 'context': {'default_lead_id': self.id, 'default_config_id': config.id}}
+
+    def _booking_config(self):
+        """Appointment configuration (capacity / slots) of the lead's official branch."""
+        self.ensure_one()
+        config = self.env['ycc.branch'].search([('branch_id', '=', self.custom_branch_id.id), ('active', '=', True)], limit=1)
+        if not config:
+            raise UserError(_('لا يوجد إعداد مواعيد للفرع %s. أضفه من «تهيئة نظام المواعيد».') % self.custom_branch_id.display_name)
+        return config
 
     def action_reopen(self):
         if not self.env.user.has_group(LEAD_MANAGER_GROUP):
@@ -373,6 +383,112 @@ class YCCLeadCallWizard(models.TransientModel):
         if self.outcome == 'book':
             return lead.action_create_booking()
         return {'type': 'ir.actions.act_window_close'}
+
+
+class YCCLeadBookingWizard(models.TransientModel):
+    """V6.79: pick the day and the reception period, then the booking is created directly
+    (provisional, with the branch hold) so the time is never lost on the way."""
+    _name = 'ycc.lead.booking.wizard'
+    _description = 'حجز موعد لعميل محتمل'
+
+    lead_id = fields.Many2one('ycc.lead', required=True, readonly=True)
+    name = fields.Char(related='lead_id.name')
+    phone = fields.Char(related='lead_id.phone')
+    custom_branch_id = fields.Many2one(related='lead_id.custom_branch_id')
+    config_id = fields.Many2one('ycc.branch', required=True, readonly=True)
+    date = fields.Date(string='تاريخ الحجز', required=True, default=fields.Date.context_today)
+    slot_id = fields.Many2one('ycc.slot', string='بداية الفترة')
+    allowed_slot_ids = fields.Many2many('ycc.slot', compute='_compute_day')
+    day_capacity = fields.Integer(compute='_compute_day', string='سعة اليوم')
+    day_booked = fields.Integer(compute='_compute_day', string='المحجوز')
+    day_remaining = fields.Integer(compute='_compute_day', string='المتبقي')
+    day_note = fields.Char(compute='_compute_day')
+    service_id = fields.Many2one('ycc.service', string='الخدمة')
+    is_check_only = fields.Boolean(string='حجز تشييك مستقل (بدون أمر تركيب)')
+    note = fields.Text(string='ملاحظات الحجز')
+
+    @api.model
+    def default_get(self, field_names):
+        res = super().default_get(field_names)
+        lead = self.env['ycc.lead'].browse(res.get('lead_id') or self.env.context.get('default_lead_id')).exists()
+        if lead:
+            res.setdefault('service_id', lead.service_id.id)
+            notes = [lead.car_desc and _('السيارة: %s') % lead.car_desc, lead.note]
+            res.setdefault('note', '\n'.join(filter(None, notes)) or False)
+        return res
+
+    def _closures(self, day):
+        Exception_ = self.env['ycc.exception']
+        day_s = fields.Date.to_string(day)
+        return Exception_.search([('branch_id', '=', self.config_id.id), ('date', '<=', day_s),
+                                  '|', '&', ('end_date', '=', False), ('date', '=', day_s), ('end_date', '>=', day_s)])
+
+    @api.depends('date', 'config_id')
+    def _compute_day(self):
+        Appt = self.env['ycc.appointment']
+        for wiz in self:
+            wiz.allowed_slot_ids = False
+            wiz.day_capacity = wiz.config_id.capacity or 0
+            wiz.day_booked = wiz.day_remaining = 0
+            wiz.day_note = False
+            if not wiz.config_id or not wiz.date:
+                continue
+            day = fields.Date.from_string(wiz.date)
+            today = fields.Date.from_string(fields.Date.context_today(wiz))
+            closures = wiz._closures(day)
+            if closures.filtered(lambda c: not c.slot_id):
+                wiz.day_note = _('الفرع مغلق في هذا اليوم: %s') % (closures.filtered(lambda c: not c.slot_id)[:1].reason or _('إجازة'))
+                continue
+            slots = self.env['ycc.slot'].search([('branch_id', '=', wiz.config_id.id), ('active', '=', True)])
+            slots = slots.filtered(lambda sl: sl.operates_on(day)) - closures.mapped('slot_id')
+            if day == today:
+                tz = pytz.timezone(self.env.user.tz or 'Asia/Riyadh')
+                now = datetime.now(tz)
+                hour_now = now.hour + now.minute / 60.0
+                slots = slots.filtered(lambda sl: sl.end_hour > hour_now)
+            if Appt._ycc_slot_rule_on(wiz.config_id):
+                slots -= Appt._ycc_taken_slots(wiz.config_id.id, day)
+            wiz.allowed_slot_ids = slots
+            booked = len(Appt._daily_occupied_appointments(wiz.config_id.id, wiz.date))
+            wiz.day_booked = booked
+            wiz.day_remaining = max(0, wiz.day_capacity - booked)
+            if day < today:
+                wiz.day_note = _('تاريخ سابق — الحجز بتاريخ سابق متاح لمدير المواعيد فقط.')
+            elif not slots:
+                wiz.day_note = (_('كل الفترات محجوزة في هذا اليوم (كل فترة تستقبل سيارة واحدة) — اختر يومًا آخر.')
+                                if Appt._ycc_slot_rule_on(wiz.config_id) else _('لا توجد فترات استقبال متاحة في هذا اليوم.'))
+            elif not wiz.day_remaining:
+                wiz.day_note = _('اكتملت سعة الفرع في هذا اليوم — اختر يومًا آخر.')
+
+    @api.onchange('date')
+    def _onchange_date(self):
+        if self.slot_id and self.slot_id not in self.allowed_slot_ids:
+            self.slot_id = False
+
+    def action_book(self):
+        self.ensure_one()
+        lead = self.lead_id
+        if not self.env['ycc.appointment']._ycc_can_book():
+            raise UserError(_('الحجز يحتاج صلاحية «موظف الحجوزات».'))
+        if not self.slot_id:
+            raise UserError(_('اختر بداية الفترة.'))
+        if self.slot_id not in self.allowed_slot_ids:
+            raise UserError(_('الفترة المختارة غير متاحة في هذا اليوم.'))
+        if not self.day_remaining:
+            raise UserError(_('اكتملت سعة الفرع في هذا اليوم — اختر يومًا آخر.'))
+        partner = lead._ensure_partner()
+        vals = {
+            'partner_id': partner.id, 'phone': lead.phone, 'branch_id': self.config_id.id,
+            'date': self.date, 'slot_id': self.slot_id.id, 'is_check_only': self.is_check_only,
+            'service_id': self.service_id.id or False, 'notes': self.note or False,
+            'vehicle_plate': lead.vehicle_plate or False, 'car_type_id': lead.car_type_id.id or False,
+            'agency_id': lead.agency_id.id or False, 'ycc_lead_id': lead.id,
+        }
+        Appt = self.env['ycc.appointment'].with_context({k: v for k, v in self.env.context.items()
+                                                          if not k.startswith('default_') and k != 'ycc_lead_id'})
+        booking = Appt.create({k: v for k, v in vals.items() if k in Appt._fields})
+        return {'type': 'ir.actions.act_window', 'name': booking.name, 'res_model': 'ycc.appointment',
+                'res_id': booking.id, 'view_mode': 'form', 'target': 'current'}
 
 
 class YCCLeadImportWizard(models.TransientModel):

@@ -8,7 +8,7 @@
   <field name="name">ycc.lead.tree</field>
   <field name="model">ycc.lead</field>
   <field name="arch" type="xml">
-   <tree string="العملاء المحتملون" decoration-danger="is_overdue" decoration-bf="is_due" decoration-success="state == 'booked'" decoration-muted="state in ('not_interested','unreachable')">
+   <tree string="العملاء المحتملون" banner_route="/ycc/leads/banner" decoration-danger="is_overdue" decoration-bf="is_due" decoration-success="state == 'booked'" decoration-muted="state in ('not_interested','unreachable')">
     <field name="is_due" invisible="1"/><field name="is_overdue" invisible="1"/>
     <field name="received_date" optional="show"/>
     <field name="name"/>
@@ -31,25 +31,35 @@
   <field name="name">ycc.lead.kanban</field>
   <field name="model">ycc.lead</field>
   <field name="arch" type="xml">
-   <kanban default_group_by="state" class="ycc-lead-kanban" quick_create="false" group_create="false" group_delete="false" group_edit="false" records_draggable="false">
+   <kanban default_group_by="state" class="ycc-lead-kanban" banner_route="/ycc/leads/banner" quick_create="false" group_create="false" group_delete="false" group_edit="false" records_draggable="false">
     <field name="name"/><field name="phone"/><field name="agency_id"/><field name="car_desc"/><field name="next_call_at"/>
-    <field name="attempts"/><field name="is_due"/><field name="is_overdue"/><field name="state"/><field name="user_id"/><field name="last_outcome"/>
+    <field name="attempts"/><field name="is_due"/><field name="is_overdue"/><field name="state"/><field name="user_id"/><field name="last_outcome"/><field name="appointment_id"/>
     <templates>
      <t t-name="kanban-box">
-      <div t-attf-class="oe_kanban_global_click ycc-lead-card #{record.is_overdue.raw_value ? 'is-overdue' : (record.is_due.raw_value ? 'is-due' : '')}">
+      <div t-attf-class="oe_kanban_global_click ycc-lead-card ycc-ls-#{record.state.raw_value} #{record.is_overdue.raw_value ? 'is-overdue' : (record.is_due.raw_value ? 'is-due' : '')}">
+       <t t-set="is_open" t-value="['new','interested','follow_up','maybe'].indexOf(record.state.raw_value) &gt;= 0"/>
        <div class="ycc-lead-card-head">
-        <strong class="ycc-lead-card-name"><field name="name"/></strong>
-        <span t-if="record.attempts.raw_value" class="ycc-lead-card-attempts" title="محاولات بدون رد"><i class="fa fa-bell-slash"/> <t t-esc="record.attempts.raw_value"/></span>
+        <span class="ycc-lead-avatar"><t t-esc="(record.name.value || '?').trim().charAt(0)"/></span>
+        <div class="ycc-lead-card-title">
+         <strong class="ycc-lead-card-name"><field name="name"/></strong>
+         <span class="ycc-lead-card-phone" dir="ltr"><field name="phone"/></span>
+        </div>
+        <span t-if="record.is_overdue.raw_value" class="ycc-lead-flag is-late"><i class="fa fa-exclamation-triangle"/> متأخر</span>
+        <span t-elif="record.is_due.raw_value" class="ycc-lead-flag is-due"><i class="fa fa-phone"/> الآن</span>
        </div>
-       <div class="ycc-lead-card-line"><i class="fa fa-phone"/> <span dir="ltr"><field name="phone"/></span></div>
-       <div class="ycc-lead-card-line" t-if="record.agency_id.raw_value"><i class="fa fa-building-o"/> <field name="agency_id"/></div>
-       <div class="ycc-lead-card-line" t-if="record.car_desc.raw_value"><i class="fa fa-car"/> <field name="car_desc"/></div>
+       <div class="ycc-lead-card-tags">
+        <span t-if="record.agency_id.raw_value" class="ycc-lead-tag"><i class="fa fa-building-o"/> <field name="agency_id"/></span>
+        <span t-if="record.car_desc.raw_value" class="ycc-lead-tag"><i class="fa fa-car"/> <field name="car_desc"/></span>
+        <span t-if="record.attempts.raw_value" class="ycc-lead-tag is-warn"><i class="fa fa-bell-slash"/> <t t-esc="record.attempts.raw_value"/> بدون رد</span>
+        <span t-if="record.appointment_id.raw_value" class="ycc-lead-tag is-ok"><i class="fa fa-calendar-check-o"/> <field name="appointment_id"/></span>
+       </div>
        <div class="ycc-lead-card-foot">
-        <span t-if="record.next_call_at.raw_value and ['new','interested','follow_up','maybe'].indexOf(record.state.raw_value) &gt;= 0" class="ycc-lead-card-next"><i class="fa fa-clock-o"/> <field name="next_call_at"/></span>
-        <span class="ycc-lead-card-user"><field name="user_id"/></span>
+        <span t-if="is_open and record.next_call_at.raw_value" class="ycc-lead-card-next"><i class="fa fa-clock-o"/> <field name="next_call_at"/></span>
+        <span t-else="" class="ycc-lead-card-next is-muted"><field name="last_outcome"/></span>
+        <span class="ycc-lead-card-user"><i class="fa fa-user-circle-o"/> <field name="user_id"/></span>
        </div>
-       <div class="ycc-lead-card-actions" t-if="['new','interested','follow_up','maybe'].indexOf(record.state.raw_value) &gt;= 0">
-        <a type="object" name="action_open_call_wizard" class="btn btn-sm btn-primary"><i class="fa fa-phone"/> تواصل</a>
+       <div class="ycc-lead-card-actions" t-if="is_open">
+        <a type="object" name="action_open_call_wizard" class="btn btn-sm ycc-lead-call-btn"><i class="fa fa-phone"/> تواصل</a>
        </div>
       </div>
      </t>
@@ -77,13 +87,22 @@
        <div class="o_stat_info"><span class="o_stat_text">الحجز</span><span class="o_stat_value"><field name="appointment_state"/></span></div>
       </button>
      </div>
+     <div class="ycc-lead-hero">
+      <span class="ycc-lead-hero-avatar"><i class="fa fa-user"/></span>
+      <div class="ycc-lead-hero-body">
+       <label for="name" class="ycc-lead-hero-label" string="اسم العميل"/>
+       <h1><field name="name" placeholder="اسم العميل"/></h1>
+       <div class="ycc-lead-hero-chips">
+        <span class="ycc-fb-chip"><i class="fa fa-phone"/><field name="phone" widget="phone" readonly="1"/></span>
+        <span class="ycc-fb-chip" attrs="{'invisible':[('agency_id','=',False)]}"><i class="fa fa-building-o"/><field name="agency_id" readonly="1" options="{'no_open': True}"/></span>
+        <span class="ycc-fb-chip"><i class="fa fa-map-marker"/><field name="custom_branch_id" readonly="1" options="{'no_open': True}"/></span>
+        <span class="ycc-fb-chip" attrs="{'invisible':['|',('is_open','=',False),('next_call_at','=',False)]}"><i class="fa fa-clock-o"/><field name="next_call_at" readonly="1"/></span>
+       </div>
+      </div>
+     </div>
      <div class="ycc-lead-alert is-overdue" role="alert" attrs="{'invisible':[('is_overdue','=',False)]}"><i class="fa fa-exclamation-triangle"/> موعد الاتصال متأخر — تواصل مع العميل اليوم.</div>
      <div class="ycc-lead-alert is-due" role="status" attrs="{'invisible':['|',('is_due','=',False),('is_overdue','=',True)]}"><i class="fa fa-phone"/> حان موعد الاتصال بهذا العميل.</div>
-     <div class="ycc-lead-alert is-dup" role="status" attrs="{'invisible':[('duplicate_info','=',False)]}"><i class="fa fa-clone"/> <field name="duplicate_info" readonly="1" class="oe_inline"/></div>
-     <div class="oe_title">
-      <label for="name" string="اسم العميل"/>
-      <h1><field name="name" placeholder="اسم العميل"/></h1>
-     </div>
+     <div class="ycc-lead-alert is-dup" role="status" attrs="{'invisible':['|',('duplicate_info','=',False),('state','=','booked')]}"><i class="fa fa-clone"/> <field name="duplicate_info" readonly="1" class="oe_inline"/></div>
      <group>
       <group string="العميل">
        <field name="phone" widget="phone" placeholder="05XXXXXXXX"/>
@@ -209,6 +228,56 @@
     <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> «لم يرد» يعيد العميل للمتابعة تلقائيًا حسب إعداد الفرع، وبعد آخر محاولة يصبح «تعذر التواصل» · «مهتم — احجز الآن» يفتح حجزًا جديدًا ببيانات العميل.</div>
     <footer>
      <button name="action_apply" type="object" string="حفظ التواصل" class="btn-primary" icon="fa-check"/>
+     <button string="إلغاء" special="cancel" class="btn-secondary"/>
+    </footer>
+   </form>
+  </field>
+ </record>
+
+ <record id="view_ycc_lead_booking_wizard_form" model="ir.ui.view">
+  <field name="name">ycc.lead.booking.wizard.form</field>
+  <field name="model">ycc.lead.booking.wizard</field>
+  <field name="arch" type="xml">
+   <form string="حجز موعد" class="ycc-feedback-wizard ycc-lead-wizard ycc-lead-book">
+    <field name="lead_id" invisible="1" force_save="1"/><field name="config_id" invisible="1" force_save="1"/>
+    <field name="allowed_slot_ids" invisible="1"/><field name="day_note" invisible="1"/>
+    <div class="ycc-fb-customer">
+     <span class="ycc-fb-avatar is-lead"><i class="fa fa-calendar-plus-o"/></span>
+     <div class="ycc-fb-customer-body">
+      <div class="ycc-fb-name"><field name="name" readonly="1"/></div>
+      <div class="ycc-fb-meta">
+       <span class="ycc-fb-chip"><i class="fa fa-phone"/><field name="phone" widget="phone" readonly="1"/></span>
+       <span class="ycc-fb-chip"><i class="fa fa-map-marker"/><field name="custom_branch_id" readonly="1" options="{'no_open': True}"/></span>
+      </div>
+     </div>
+    </div>
+
+    <div class="ycc-lead-book-row">
+     <div class="ycc-fb-step ycc-lead-book-date">
+      <div class="ycc-fb-step-title">تاريخ الحجز</div>
+      <field name="date" nolabel="1"/>
+     </div>
+     <div class="ycc-lead-book-day">
+      <div class="is-cap"><strong><field name="day_capacity"/></strong><small>سعة اليوم</small></div>
+      <div class="is-booked"><strong><field name="day_booked"/></strong><small>المحجوز</small></div>
+      <div class="is-left"><strong><field name="day_remaining"/></strong><small>المتبقي</small></div>
+     </div>
+    </div>
+    <div class="ycc-lead-alert is-overdue" attrs="{'invisible':[('day_note','=',False)]}"><i class="fa fa-info-circle"/> <field name="day_note" readonly="1" class="oe_inline"/></div>
+
+    <div class="ycc-fb-step">
+     <div class="ycc-fb-step-title">بداية الفترة <small class="ycc-fb-required">إجباري</small></div>
+     <field name="slot_id" widget="radio" nolabel="1" class="ycc-fb-chips ycc-lead-slots" domain="[('id','in',allowed_slot_ids)]" required="1"/>
+    </div>
+
+    <div class="ycc-lead-book-row">
+     <div class="ycc-fb-step"><div class="ycc-fb-step-title">الخدمة</div><field name="service_id" nolabel="1" options="{'no_create': True, 'no_open': True}"/></div>
+     <div class="ycc-fb-step ycc-lead-book-check"><field name="is_check_only" nolabel="1"/><label for="is_check_only"/></div>
+    </div>
+    <div class="ycc-fb-step"><div class="ycc-fb-step-title">ملاحظات الحجز</div><field name="note" nolabel="1"/></div>
+    <div class="ycc-fb-hint"><i class="fa fa-info-circle"/> يُنشأ الحجز «مبدئيًا» بمهلة الفرع ويُحسب ضمن السعة، ويتحول العميل المحتمل إلى «تم الحجز» ويفتح الحجز لاستكمال بقية البيانات.</div>
+    <footer>
+     <button name="action_book" type="object" string="إنشاء الحجز" class="btn-primary" icon="fa-calendar-check-o"/>
      <button string="إلغاء" special="cancel" class="btn-secondary"/>
     </footer>
    </form>

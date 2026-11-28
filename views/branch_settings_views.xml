@@ -10,6 +10,7 @@
   <field name="arch" type="xml">
    <tree string="إعدادات الفروع — المزايا الإضافية" create="false" delete="false">
     <field name="display_name" string="الفرع"/>
+    <field name="ycc_one_car_per_slot" groups="yousentech_car_appointments.group_ycc_manager"/>
     <field name="ycc_feedback_delay_days" groups="yousentech_car_appointments.group_ycc_manager"/>
     <field name="ycc_google_review_url" groups="yousentech_car_appointments.group_ycc_manager"/>
     <field name="ycc_lead_max_attempts" groups="yousentech_car_appointments.group_ycc_lead_manager"/>
@@ -26,6 +27,10 @@
    <form string="إعدادات الفرع — المزايا الإضافية" create="false" delete="false">
     <sheet>
      <div class="oe_title"><h1><field name="display_name" readonly="1"/></h1></div>
+     <group string="الحجز" groups="yousentech_car_appointments.group_ycc_manager">
+      <field name="ycc_one_car_per_slot" widget="boolean_toggle"/>
+      <div class="text-muted" colspan="2" style="font-size:12px">عند التفعيل تظهر عند الحجز الفترات الشاغرة فقط، ولا يُقبل حجز ثانٍ في نفس الفترة. السعة اليومية للفرع تبقى سارية.</div>
+     </group>
      <group string="تجربة العميل" groups="yousentech_car_appointments.group_ycc_manager">
       <field name="ycc_feedback_delay_days"/>
       <field name="ycc_google_review_url" widget="url" placeholder="https://g.page/r/.../review"/>

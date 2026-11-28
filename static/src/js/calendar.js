@@ -77,9 +77,10 @@ var Calendar=AbstractAction.extend({
        list=bookings.filter(function(b){return (b.periods||[]).some(function(p){return p.date===d.date&&p.slot_id===s.id;});}),
        count=list.length,arrivedCount=list.filter(function(b){return b.state==='done'||b.state==='installation_created';}).length,
        open=active&&!closed,past=d.date<today,
-       css=!open?'closed':past?'past':dailyInfo.count>=dailyInfo.capacity?'full':dailyInfo.count>=dailyInfo.capacity*.70?'busy':dailyInfo.count?'partial':'free';
+       slotTaken=!!data.one_car_per_slot&&list.some(function(b){return b.occupies;}),
+       css=!open?'closed':past?'past':(slotTaken||dailyInfo.count>=dailyInfo.capacity)?'full':dailyInfo.count>=dailyInfo.capacity*.70?'busy':dailyInfo.count?'partial':'free';
    return {date:d.date,slot_id:s.id,capacity:dailyInfo.capacity,count:count,dailyCount:dailyInfo.count,open:open,
-     remaining:Math.max(0,dailyInfo.capacity-dailyInfo.count),css:css,bookings:list,past:past,firstClient:list.length?list[0].client:'',bookingStatus:list.length?({provisional:'حجز مبدئي',contacting:'جاري التواصل',confirmed:'حجز مؤكد',done:'وصلت السيارة',installation_created:'تم إنشاء أمر تركيب',inspection_completed:'مكتمل التشييك',completed:'تم الإنجاز',invoice_closed:'إقفال الفاتورة',postponed:'تأجيل الموعد',no_show:'لم يحضر'}[list[0].service_stage]||'حجز'):'',bookingStage:list.length?list[0].service_stage:'',
+     remaining:slotTaken?0:Math.max(0,dailyInfo.capacity-dailyInfo.count),slotTaken:slotTaken,css:css,bookings:list,past:past,firstClient:list.length?list[0].client:'',bookingStatus:list.length?({provisional:'حجز مبدئي',contacting:'جاري التواصل',confirmed:'حجز مؤكد',done:'وصلت السيارة',installation_created:'تم إنشاء أمر تركيب',inspection_completed:'مكتمل التشييك',completed:'تم الإنجاز',invoice_closed:'إقفال الفاتورة',postponed:'تأجيل الموعد',no_show:'لم يحضر'}[list[0].service_stage]||'حجز'):'',bookingStage:list.length?list[0].service_stage:'',
      arrivedCount:arrivedCount,hasArrived:arrivedCount>0,
      spanCount:list.filter(function(b){return (b.periods||[]).length>1;}).length,
      hasSpan:list.some(function(b){return (b.periods||[]).length>1;})};})};});
@@ -260,7 +261,7 @@ var Calendar=AbstractAction.extend({
  _showBookingsModal:function(date,slotId,slotName,bookings,isDaily){
    var branch=(this.payload.branches||[]).filter(function(b){return b.id===this.branchId;},this)[0],self=this;
    var dailyBookings=this._dailyOccupancyBookings(date);
-   var html=qweb.render('ycc.PeriodModal',{date:date,slotId:slotId,slotName:slotName,branchName:branch?branch.name:'',capacity:this.payload.daily_capacity||0,dailyCount:dailyBookings.length,bookings:bookings,confirmed:bookings.filter(function(b){return b.state==='confirmed';}).length,arrived:bookings.filter(function(b){return b.state==='done'||b.state==='installation_created';}).length,provisional:bookings.filter(function(b){return b.state==='provisional'||b.state==='contacting';}).length,dailyStates:this._dailyStateCounts(dailyBookings),isDaily:!!isDaily,canCreate:!!this.payload.can_create,isPast:date<(this.payload.today||''),isManager:!!this.payload.is_manager,canInstall:!!this.payload.can_create||!!this.payload.arrival_only});
+   var html=qweb.render('ycc.PeriodModal',{date:date,slotId:slotId,slotName:slotName,branchName:branch?branch.name:'',capacity:this.payload.daily_capacity||0,dailyCount:dailyBookings.length,bookings:bookings,confirmed:bookings.filter(function(b){return b.state==='confirmed';}).length,arrived:bookings.filter(function(b){return b.state==='done'||b.state==='installation_created';}).length,provisional:bookings.filter(function(b){return b.state==='provisional'||b.state==='contacting';}).length,dailyStates:this._dailyStateCounts(dailyBookings),isDaily:!!isDaily,slotTaken:!isDaily&&!!this.payload.one_car_per_slot&&bookings.some(function(b){return b.occupies;}),canCreate:!!this.payload.can_create,isPast:date<(this.payload.today||''),isManager:!!this.payload.is_manager,canInstall:!!this.payload.can_create||!!this.payload.arrival_only});
    this._mountPeriodModal(html,date,slotId);
  },
  _period:function(e){
