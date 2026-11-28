@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+ <!-- V6.78: the per-branch settings moved from ycc.branch to custom.branches.
+      The old inherited views of «تهيئة نظام المواعيد» still exist in the database during
+      the upgrade and point to fields that no longer exist, so they are removed before the
+      branch form is reloaded. Search-based delete: harmless on fresh installs. -->
+ <delete model="ir.ui.view" search="[('model', '=', 'ycc.branch'), ('name', 'in', ['ycc.branch.form.feedback', 'ycc.branch.form.leads'])]"/>
+</odoo>
