@@ -11,7 +11,7 @@
     <field name="partner_id"/>
     <field name="phone" widget="phone"/>
     <field name="appointment_id"/>
-    <field name="branch_id"/>
+    <field name="custom_branch_id"/>
     <field name="invoice_date" optional="hide"/>
     <field name="assigned_user_id"/>
     <field name="attempts" optional="show"/>
@@ -50,7 +50,7 @@
        <field name="is_overdue" invisible="1"/>
       </group>
       <group string="الخدمة">
-       <field name="branch_id" readonly="1" options="{'no_open': True}"/>
+       <field name="custom_branch_id" readonly="1" options="{'no_open': True}"/>
        <field name="vehicle_plate" readonly="1"/>
        <field name="installation_order_id" readonly="1"/>
        <field name="booking_user_id" readonly="1" options="{'no_open': True}"/>
@@ -84,7 +84,7 @@
     <filter name="done" string="تم التقييم" domain="[('state','=','done')]"/>
     <filter name="unreachable" string="تعذر التواصل" domain="[('state','=','unreachable')]"/>
     <group expand="0" string="تجميع">
-     <filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/>
+     <filter name="g_branch" string="الفرع" context="{'group_by':'custom_branch_id'}"/>
      <filter name="g_rating" string="مدى الرضا" context="{'group_by':'rating'}"/>
      <filter name="g_user" string="سجّل التقييم" context="{'group_by':'done_by'}"/>
      <filter name="g_state" string="الحالة" context="{'group_by':'state'}"/>
@@ -120,7 +120,7 @@
       <div class="ycc-fb-meta">
        <span class="ycc-fb-chip"><i class="fa fa-phone"/><field name="phone" widget="phone" readonly="1"/></span>
        <span class="ycc-fb-chip"><i class="fa fa-calendar-check-o"/><field name="appointment_id" readonly="1" options="{'no_open': True}"/></span>
-       <span class="ycc-fb-chip" attrs="{'invisible':[('branch_id','=',False)]}"><i class="fa fa-building-o"/><field name="branch_id" readonly="1" options="{'no_open': True}"/></span>
+       <span class="ycc-fb-chip" attrs="{'invisible':[('custom_branch_id','=',False)]}"><i class="fa fa-building-o"/><field name="custom_branch_id" readonly="1" options="{'no_open': True}"/></span>
        <span class="ycc-fb-attempts" attrs="{'invisible':[('attempts','=',0)]}"><i class="fa fa-repeat"/> محاولات بدون رد: <field name="attempts" readonly="1"/></span>
       </div>
      </div>
@@ -145,7 +145,7 @@
        <strong>إرسال رسالة للعميل تحتوي على رابط تقييم Google Maps</strong>
        <small class="ycc-fb-review-preview" attrs="{'invisible':['|',('review_link_ready','=',False),('review_message','!=',False)]}"><field name="review_preview" readonly="1"/></small>
        <small class="ycc-fb-review-done" attrs="{'invisible':[('review_message','=',False)]}"><i class="fa fa-check-circle"/> تم تجهيز الرسالة — الإرسال عبر واتساب قيد الإعداد.</small>
-       <small class="ycc-fb-review-missing" attrs="{'invisible':[('review_link_ready','=',True)]}"><i class="fa fa-exclamation-circle"/> أضف «رابط تقييم Google Maps» في تهيئة نظام المواعيد لهذا الفرع.</small>
+       <small class="ycc-fb-review-missing" attrs="{'invisible':[('review_link_ready','=',True)]}"><i class="fa fa-exclamation-circle"/> أضف «رابط تقييم Google Maps» من «إعدادات الفروع — المزايا الإضافية».</small>
        <field name="review_message" invisible="1"/>
       </div>
       <button name="action_send_review_link" type="object" class="btn ycc-fb-review-btn" icon="fa-paper-plane" string="إرسال الرسالة" attrs="{'invisible':[('review_link_ready','=',False)]}"/>
@@ -172,17 +172,5 @@
   </field>
  </record>
 
- <!-- branch setting -->
- <record id="view_ycc_branch_form_feedback" model="ir.ui.view">
-  <field name="name">ycc.branch.form.feedback</field>
-  <field name="model">ycc.branch</field>
-  <field name="inherit_id" ref="yousentech_car_appointments.view_ycc_branch_form"/>
-  <field name="arch" type="xml">
-   <xpath expr="//field[@name='arrival_order_alert_minutes']" position="after">
-    <field name="feedback_delay_days"/>
-    <field name="google_review_url" widget="url" placeholder="https://g.page/r/.../review"/>
-    <field name="review_message_template" placeholder="مرحبًا {customer} ... {link}"/>
-   </xpath>
-  </field>
- </record>
+
 </odoo>

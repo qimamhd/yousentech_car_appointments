@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+ <!-- V6.78: per-branch settings of the add-on features, stored on the official
+      branch table (custom.branches). Own views + own action, so the branch
+      module's screens are left untouched. -->
+ <record id="view_custom_branches_ycc_settings_tree" model="ir.ui.view">
+  <field name="name">custom.branches.ycc.settings.tree</field>
+  <field name="model">custom.branches</field>
+  <field name="priority">99</field>
+  <field name="arch" type="xml">
+   <tree string="إعدادات الفروع — المزايا الإضافية" create="false" delete="false">
+    <field name="display_name" string="الفرع"/>
+    <field name="ycc_feedback_delay_days" groups="yousentech_car_appointments.group_ycc_manager"/>
+    <field name="ycc_google_review_url" groups="yousentech_car_appointments.group_ycc_manager"/>
+    <field name="ycc_lead_max_attempts" groups="yousentech_car_appointments.group_ycc_lead_manager"/>
+    <field name="ycc_lead_retry_days" groups="yousentech_car_appointments.group_ycc_lead_manager"/>
+   </tree>
+  </field>
+ </record>
+
+ <record id="view_custom_branches_ycc_settings_form" model="ir.ui.view">
+  <field name="name">custom.branches.ycc.settings.form</field>
+  <field name="model">custom.branches</field>
+  <field name="priority">99</field>
+  <field name="arch" type="xml">
+   <form string="إعدادات الفرع — المزايا الإضافية" create="false" delete="false">
+    <sheet>
+     <div class="oe_title"><h1><field name="display_name" readonly="1"/></h1></div>
+     <group string="تجربة العميل" groups="yousentech_car_appointments.group_ycc_manager">
+      <field name="ycc_feedback_delay_days"/>
+      <field name="ycc_google_review_url" widget="url" placeholder="https://g.page/r/.../review"/>
+      <field name="ycc_review_message_template" placeholder="مرحبًا {customer} ... {link}"/>
+     </group>
+     <group string="العملاء المحتملون" groups="yousentech_car_appointments.group_ycc_lead_manager">
+      <field name="ycc_lead_max_attempts"/>
+      <field name="ycc_lead_retry_days"/>
+     </group>
+    </sheet>
+   </form>
+  </field>
+ </record>
+
+ <record id="action_custom_branches_ycc_settings" model="ir.actions.act_window">
+  <field name="name">إعدادات الفروع — المزايا الإضافية</field>
+  <field name="res_model">custom.branches</field>
+  <field name="view_mode">tree,form</field>
+  <field name="view_ids" eval="[(5, 0, 0),
+      (0, 0, {'view_mode': 'tree', 'view_id': ref('view_custom_branches_ycc_settings_tree')}),
+      (0, 0, {'view_mode': 'form', 'view_id': ref('view_custom_branches_ycc_settings_form')})]"/>
+ </record>
+
+ <menuitem id="menu_custom_branches_ycc_settings" name="إعدادات الفروع — المزايا الإضافية"
+           parent="qimamhd_wo_v3.work_order_setup_menu" action="action_custom_branches_ycc_settings" sequence="81"
+           groups="yousentech_car_appointments.group_ycc_manager,yousentech_car_appointments.group_ycc_lead_manager"/>
+</odoo>

@@ -61,6 +61,17 @@ HEADER_ALIASES = {
 }
 
 
+def _allowed_custom_branches(env):
+    user = env.user
+    return user.allowed_branch_ids if 'allowed_branch_ids' in user._fields else env['custom.branches'].search([])
+
+
+def _default_custom_branch(env):
+    allowed = _allowed_custom_branches(env)
+    own = env.user.branch_id if 'branch_id' in env.user._fields and env.user._fields['branch_id'].comodel_name == 'custom.branches' else False
+    return (own if own and own in allowed else allowed[:1]).id or False
+
+
 def normalize_phone(raw):
     """Return 05XXXXXXXX when possible (accepts +9665…, 009665…, 9665…, 5…)."""
     digits = re.sub(r'\D', '', str(raw or ''))
@@ -75,11 +86,12 @@ def normalize_phone(raw):
     return digits
 
 
-class YCCBranchLeadSettings(models.Model):
-    _inherit = 'ycc.branch'
+class YCCCustomBranchLeadSettings(models.Model):
+    """V6.78: potential-customer settings live on the official branch table."""
+    _inherit = 'custom.branches'
 
-    lead_max_attempts = fields.Integer(string='محاولات «لم يرد» قبل «تعذر التواصل»', default=3)
-    lead_retry_days = fields.Integer(string='إعادة المحاولة بعد (أيام)', default=1,
+    ycc_lead_max_attempts = fields.Integer(string='محاولات «لم يرد» قبل «تعذر التواصل»', default=3)
+    ycc_lead_retry_days = fields.Integer(string='إعادة المحاولة بعد (أيام)', default=1,
                                      help='عند «لم يرد» يعود العميل المحتمل للمتابعة بعد هذا العدد من الأيام.')
 
 
@@ -96,10 +108,10 @@ class YCCLead(models.Model):
     agency_id = fields.Many2one('wo.agency', string='الوكالة / المصدر', tracking=True, index=True)
     source_note = fields.Char(string='تفاصيل المصدر', help='مثال: معرض الرياض، إعلان سناب، توصية…')
     received_date = fields.Date(string='تاريخ الاستلام', default=fields.Date.context_today, index=True)
-    branch_id = fields.Many2one('ycc.branch', string='الفرع', required=True, index=True,
-                                default=lambda self: self.env['ycc.appointment']._default_ycc_branch())
-    custom_branch_id = fields.Many2one(related='branch_id.branch_id', store=True, string='الفرع الفعلي')
-    company_id = fields.Many2one(related='branch_id.company_id', store=True, string='الشركة')
+    custom_branch_id = fields.Many2one('custom.branches', string='الفرع', required=True, index=True,
+                                       default=lambda self: _default_custom_branch(self.env),
+                                       domain=lambda self: [('id', 'in', _allowed_custom_branches(self.env).ids)])
+    company_id = fields.Many2one('res.company', string='الشركة', default=lambda self: self.env.company)
     user_id = fields.Many2one('res.users', string='الموظف المسؤول', default=lambda self: self.env.user,
                               tracking=True, index=True)
     car_type_id = fields.Many2one('wo.car.types', string='نوع السيارة')
@@ -274,8 +286,7 @@ class YCCLeadCall(models.Model):
     _rec_name = 'lead_id'
 
     lead_id = fields.Many2one('ycc.lead', string='العميل المحتمل', required=True, ondelete='cascade', index=True)
-    custom_branch_id = fields.Many2one(related='lead_id.custom_branch_id', store=True, string='الفرع الفعلي')
-    branch_id = fields.Many2one(related='lead_id.branch_id', store=True, string='الفرع')
+    custom_branch_id = fields.Many2one(related='lead_id.custom_branch_id', store=True, string='الفرع')
     agency_id = fields.Many2one(related='lead_id.agency_id', store=True, string='الوكالة / المصدر')
     user_id = fields.Many2one('res.users', string='الموظف', default=lambda self: self.env.user, readonly=True)
     outcome = fields.Selection(OUTCOMES, string='النتيجة', required=True, readonly=True)
@@ -339,14 +350,14 @@ class YCCLeadCallWizard(models.TransientModel):
         if self.outcome == 'not_interested' and not self.lost_reason:
             raise UserError(_('اختر سبب عدم الاهتمام.'))
         if self.outcome == 'no_answer':
-            branch = lead.branch_id
+            branch = lead.custom_branch_id
             attempts = lead.attempts + 1
-            max_attempts = branch.lead_max_attempts or 3
+            max_attempts = branch.ycc_lead_max_attempts or 3
             vals['attempts'] = attempts
             if attempts >= max_attempts:
                 vals.update(state='unreachable', next_call_at=False)
             else:
-                next_call = now + timedelta(days=branch.lead_retry_days or 1)
+                next_call = now + timedelta(days=branch.ycc_lead_retry_days or 1)
                 vals['next_call_at'] = next_call
         elif self.outcome == 'not_interested':
             vals.update(state='not_interested', next_call_at=False, lost_reason=self.lost_reason,
@@ -372,10 +383,9 @@ class YCCLeadImportWizard(models.TransientModel):
     filename = fields.Char()
     agency_id = fields.Many2one('wo.agency', string='الوكالة / المصدر')
     source_note = fields.Char(string='تفاصيل المصدر')
-    branch_id = fields.Many2one('ycc.branch', string='الفرع', required=True,
-                                default=lambda self: self.env['ycc.appointment']._default_ycc_branch(),
-                                domain="[('id', 'in', allowed_branch_ids)]")
-    allowed_branch_ids = fields.Many2many('ycc.branch', compute='_compute_allowed_branches')
+    custom_branch_id = fields.Many2one('custom.branches', string='الفرع', required=True,
+                                       default=lambda self: _default_custom_branch(self.env),
+                                       domain=lambda self: [('id', 'in', _allowed_custom_branches(self.env).ids)])
     received_date = fields.Date(string='تاريخ الاستلام', default=fields.Date.context_today, required=True)
     assign_mode = fields.Selection([('me', 'أنا'), ('user', 'موظف محدد'), ('spread', 'توزيع بالتساوي على موظفي الفرع')],
                                    string='إسناد المتابعة إلى', default='me', required=True)
@@ -387,11 +397,6 @@ class YCCLeadImportWizard(models.TransientModel):
     result_duplicates = fields.Integer(readonly=True, string='مكرر')
     result_invalid = fields.Integer(readonly=True, string='غير صالح')
     result_details = fields.Text(readonly=True, string='التفاصيل')
-
-    def _compute_allowed_branches(self):
-        branches = self.env['ycc.branch'].with_context(ycc_allowed_only=True).search([])
-        for wiz in self:
-            wiz.allowed_branch_ids = branches
 
     # ------------------------------------------------------------- parsing
     def _rows(self):
@@ -442,7 +447,7 @@ class YCCLeadImportWizard(models.TransientModel):
         if self.assign_mode == 'spread':
             group = self.env.ref(LEAD_GROUP)
             users = group.users.filtered(lambda u: u.active and not u.share)
-            branch = self.branch_id.branch_id
+            branch = self.custom_branch_id
             if branch and 'allowed_branch_ids' in users._fields:
                 users = users.filtered(lambda u: branch in u.allowed_branch_ids)
             if not users:
@@ -490,7 +495,7 @@ class YCCLeadImportWizard(models.TransientModel):
             Lead.create({
                 'name': name, 'phone': phone, 'car_desc': get('car') or False, 'vehicle_plate': get('plate') or False,
                 'note': get('note') or False, 'agency_id': self.agency_id.id, 'source_note': self.source_note,
-                'branch_id': self.branch_id.id, 'received_date': self.received_date, 'user_id': user.id,
+                'custom_branch_id': self.custom_branch_id.id, 'received_date': self.received_date, 'user_id': user.id,
             })
             created += 1
         self.write({'state': 'done', 'result_created': created, 'result_duplicates': dup,
@@ -516,8 +521,10 @@ class YCCAppointmentLead(models.Model):
         if lead_id:
             lead = self.env['ycc.lead'].sudo().browse(lead_id).exists()
             if lead and not (lead.appointment_id and lead.appointment_id.state not in ('cancelled', 'expired', 'no_show')):
+                # bookings keep their appointment configuration: pick the one of the lead's branch
+                config = self.env['ycc.branch'].search([('branch_id', '=', lead.custom_branch_id.id), ('active', '=', True)], limit=1)
                 values = {'ycc_lead_id': lead.id, 'partner_id': lead.partner_id.id, 'phone': lead.phone,
-                          'branch_id': lead.branch_id.id, 'vehicle_plate': lead.vehicle_plate,
+                          'branch_id': config.id, 'vehicle_plate': lead.vehicle_plate,
                           'car_type_id': lead.car_type_id.id, 'agency_id': lead.agency_id.id,
                           'service_id': lead.service_id.id,
                           'notes': '\n'.join(filter(None, [lead.car_desc and _('السيارة: %s') % lead.car_desc, lead.note]))}

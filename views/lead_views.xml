@@ -15,7 +15,7 @@
     <field name="phone" widget="phone"/>
     <field name="agency_id" optional="show"/>
     <field name="car_desc" optional="show"/>
-    <field name="branch_id" optional="hide"/>
+    <field name="custom_branch_id" optional="hide"/>
     <field name="user_id" optional="show"/>
     <field name="next_call_at"/>
     <field name="attempts" optional="show"/>
@@ -93,7 +93,7 @@
        <field name="received_date"/>
       </group>
       <group string="المتابعة">
-       <field name="branch_id" context="{'ycc_allowed_only': True}" options="{'no_open': True, 'no_create': True}"/>
+       <field name="custom_branch_id" options="{'no_open': True, 'no_create': True}"/>
        <field name="user_id" options="{'no_create': True}"/>
        <field name="next_call_at" attrs="{'invisible':[('is_open','=',False)]}"/>
        <field name="attempts"/>
@@ -151,7 +151,7 @@
      <filter name="g_state" string="الحالة" context="{'group_by':'state'}"/>
      <filter name="g_agency" string="الوكالة / المصدر" context="{'group_by':'agency_id'}"/>
      <filter name="g_user" string="الموظف" context="{'group_by':'user_id'}"/>
-     <filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/>
+     <filter name="g_branch" string="الفرع" context="{'group_by':'custom_branch_id'}"/>
      <filter name="g_received" string="تاريخ الاستلام" context="{'group_by':'received_date:day'}"/>
      <filter name="g_reason" string="سبب عدم الاهتمام" context="{'group_by':'lost_reason'}"/>
     </group>
@@ -238,8 +238,7 @@
        <field name="received_date"/>
       </group>
       <group>
-       <field name="allowed_branch_ids" invisible="1"/>
-       <field name="branch_id" options="{'no_open': True, 'no_create': True}"/>
+       <field name="custom_branch_id" options="{'no_open': True, 'no_create': True}"/>
        <field name="assign_mode" widget="radio"/>
        <field name="user_id" options="{'no_create': True}" attrs="{'invisible':[('assign_mode','!=','user')],'required':[('assign_mode','=','user')]}"/>
        <field name="skip_duplicates"/>
@@ -290,7 +289,7 @@
   <field name="model">ycc.lead.call</field>
   <field name="arch" type="xml">
    <tree string="سجل التواصل" create="false" edit="false">
-    <field name="create_date"/><field name="lead_id"/><field name="agency_id"/><field name="branch_id" optional="hide"/>
+    <field name="create_date"/><field name="lead_id"/><field name="agency_id"/><field name="custom_branch_id" optional="hide"/>
     <field name="user_id"/><field name="channel"/><field name="outcome"/><field name="next_call_at"/><field name="note"/>
    </tree>
   </field>
@@ -327,19 +326,7 @@
  <menuitem id="menu_ycc_lead_import" name="استيراد قائمة عملاء" parent="menu_ycc_lead_root" action="action_ycc_lead_import" sequence="3"/>
  <menuitem id="menu_ycc_lead_calls" name="سجل التواصل" parent="menu_ycc_lead_root" action="action_ycc_lead_call" sequence="4"/>
 
- <!-- ===================== branch settings (lead managers only) ===================== -->
- <record id="view_ycc_branch_form_leads" model="ir.ui.view">
-  <field name="name">ycc.branch.form.leads</field>
-  <field name="model">ycc.branch</field>
-  <field name="inherit_id" ref="yousentech_car_appointments.view_ycc_branch_form"/>
-  <field name="groups_id" eval="[(4, ref('yousentech_car_appointments.group_ycc_lead_manager'))]"/>
-  <field name="arch" type="xml">
-   <xpath expr="//field[@name='arrival_order_alert_minutes']" position="after">
-    <field name="lead_max_attempts"/>
-    <field name="lead_retry_days"/>
-   </xpath>
-  </field>
- </record>
+ 
 
  <!-- ===================== booking form: source lead (lead users only) ===================== -->
  <record id="view_ycc_appointment_form_lead" model="ir.ui.view">

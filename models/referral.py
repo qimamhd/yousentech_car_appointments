@@ -59,7 +59,7 @@ class YCCReferralConfig(models.Model):
     program_active = fields.Boolean(string='تفعيل البرنامج', default=False,
                                     help='عند الإيقاف: لا تصدر أكواد جديدة ولا تقبل أكواد في الحجوزات الجديدة. '
                                          'المكافآت المستحقة سابقًا تبقى كما هي.')
-    branch_ids = fields.Many2many('ycc.branch', 'ycc_referral_config_branch_rel', 'config_id', 'branch_id',
+    branch_ids = fields.Many2many('custom.branches', 'ycc_referral_config_custom_branch_rel', 'config_id', 'branch_id',
                                   string='الفروع المشمولة', help='اتركه فارغًا ليشمل البرنامج جميع الفروع.')
 
     # Code
@@ -235,7 +235,7 @@ class YCCReferralCode(models.Model):
     phone = fields.Char(string='الجوال', readonly=True)
     company_id = fields.Many2one('res.company', string='الشركة', required=True, default=lambda self: self.env.company)
     source_appointment_id = fields.Many2one('ycc.appointment', string='الحجز المصدر', readonly=True)
-    branch_id = fields.Many2one(related='source_appointment_id.branch_id', store=True, string='الفرع')
+    custom_branch_id = fields.Many2one(related='source_appointment_id.custom_branch_id', store=True, string='الفرع')
     issued_on = fields.Date(string='تاريخ الإصدار', readonly=True, default=fields.Date.context_today)
     expires_on = fields.Date(string='ينتهي في', readonly=True)
     state = fields.Selection([('active', 'فعّال'), ('disabled', 'موقوف')], default='active', required=True,
@@ -351,7 +351,7 @@ class YCCReferralCode(models.Model):
                       ('company_id', '=', cfg.company_id.id)] if 'company_id' in Appt._fields else \
                      [('installation_order_id', '!=', False), ('is_check_only', '=', False)]
             if cfg.branch_ids:
-                domain.append(('branch_id', 'in', cfg.branch_ids.ids))
+                domain.append(('custom_branch_id', 'in', cfg.branch_ids.ids))
             for appt in Appt.search(domain):
                 invoice = Feedback._invoice_of(appt)
                 if not invoice:
@@ -381,7 +381,7 @@ class YCCReferral(models.Model):
     referrer_id = fields.Many2one(related='code_id.partner_id', store=True, string='العميل المُحيل')
     appointment_id = fields.Many2one('ycc.appointment', string='حجز الصديق', required=True, readonly=True, ondelete='cascade', index=True)
     friend_partner_id = fields.Many2one(related='appointment_id.partner_id', store=True, string='الصديق')
-    branch_id = fields.Many2one(related='appointment_id.branch_id', store=True, string='الفرع')
+    custom_branch_id = fields.Many2one(related='appointment_id.custom_branch_id', store=True, string='الفرع')
     installation_order_id = fields.Many2one(related='appointment_id.installation_order_id', string='أمر التركيب')
     benefit_label = fields.Char(string='ميزة الصديق', readonly=True)
     state = fields.Selection([
@@ -528,7 +528,7 @@ class YCCAppointmentReferral(models.Model):
             if not _referral_user(self.env):
                 raise UserError(_('إدخال كود الإحالة يحتاج صلاحية «برنامج الإحالة — استخدام».'))
             cfg = self.env['ycc.referral.config']._get(rec.company_id if 'company_id' in rec._fields and rec.company_id else None)
-            if not cfg or not cfg._covers(rec.branch_id):
+            if not cfg or not cfg._covers(rec.custom_branch_id):
                 raise UserError(_('برنامج الإحالة غير مفعّل لهذا الفرع.'))
             code = Code.search([('name', '=', code_text)], limit=1)
             if not code or code.company_id != cfg.company_id:

@@ -49,7 +49,7 @@ var Calendar=AbstractAction.extend({
         if(silent && signature===self._lastSignature){return;}
         var scroll=self.$('.ycc-grid-wrap'),top=scroll.scrollTop(),left=scroll.scrollLeft();
         self.payload=data;
-        self.branchId=data.branch_id||null;
+        self.branchId=data.branch_id||null;self.customBranchId=data.custom_branch_id||false;
         self._lastSignature=signature;
         self._render();
         if(silent){self.$('.ycc-grid-wrap').scrollTop(top).scrollLeft(left);}
@@ -136,12 +136,12 @@ var Calendar=AbstractAction.extend({
    if(key==='waiting_order'){return this._waitingOrderModal();}
    if(key==='leads_due'){
      return this.do_action({type:'ir.actions.act_window',name:'العملاء المحتملون — مستحق الاتصال',res_model:'ycc.lead',views:[[false,'list'],[false,'kanban'],[false,'form']],view_mode:'list,kanban,form',target:'current',
-       domain:[['branch_id','=',this.branchId],['is_due','=',true]]});
+       domain:[['custom_branch_id','=',this.customBranchId],['is_due','=',true]]});
    }
    if(key==='feedback_due'){
      var today=this.payload.today||'';
      return this.do_action({type:'ir.actions.act_window',name:'تجربة العملاء — مستحقة',res_model:'ycc.feedback',views:[[false,'list'],[false,'form']],view_mode:'list,form',target:'current',
-       domain:[['branch_id','=',this.branchId],['state','=','due'],['due_date','<=',today]]});
+       domain:[['custom_branch_id','=',this.customBranchId],['state','=','due'],['due_date','<=',today]]});
    }
    var items=((this.payload.service_indicators||{})[key]||[]);
    var title=$(e.currentTarget).find('.ycc-service-title').text();

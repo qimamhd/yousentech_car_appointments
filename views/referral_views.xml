@@ -105,7 +105,7 @@
     <field name="name"/>
     <field name="partner_id"/>
     <field name="phone"/>
-    <field name="branch_id" optional="show"/>
+    <field name="custom_branch_id" optional="show"/>
     <field name="issued_on"/>
     <field name="expires_on"/>
     <field name="uses_count"/>
@@ -136,7 +136,7 @@
        <field name="partner_id" options="{'no_open': True}"/>
        <field name="phone"/>
        <field name="source_appointment_id"/>
-       <field name="branch_id" options="{'no_open': True}"/>
+       <field name="custom_branch_id" options="{'no_open': True}"/>
       </group>
       <group string="الصلاحية والاستخدام">
        <field name="issued_on"/><field name="expires_on"/><field name="is_expired" invisible="1"/>
@@ -146,7 +146,7 @@
       </group>
      </group>
      <field name="referral_ids" readonly="1">
-      <tree><field name="appointment_id"/><field name="friend_partner_id"/><field name="branch_id"/><field name="state"/><field name="friend_invoice_amount"/><field name="reward_amount"/><field name="reject_reason"/></tree>
+      <tree><field name="appointment_id"/><field name="friend_partner_id"/><field name="custom_branch_id"/><field name="state"/><field name="friend_invoice_amount"/><field name="reward_amount"/><field name="reject_reason"/></tree>
      </field>
     </sheet>
     <div class="oe_chatter"><field name="message_follower_ids" widget="mail_followers"/><field name="message_ids" widget="mail_thread"/></div>
@@ -161,7 +161,7 @@
     <field name="name"/><field name="partner_id"/><field name="phone"/>
     <filter name="active_codes" string="فعّالة" domain="[('state','=','active')]"/>
     <filter name="disabled" string="موقوفة" domain="[('state','=','disabled')]"/>
-    <group expand="0" string="تجميع"><filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/></group>
+    <group expand="0" string="تجميع"><filter name="g_branch" string="الفرع" context="{'group_by':'custom_branch_id'}"/></group>
    </search>
   </field>
  </record>
@@ -184,7 +184,7 @@
     <field name="referrer_id"/>
     <field name="friend_partner_id"/>
     <field name="appointment_id"/>
-    <field name="branch_id"/>
+    <field name="custom_branch_id"/>
     <field name="benefit_label"/>
     <field name="friend_invoice_amount" sum="الإجمالي"/>
     <field name="reward_amount" sum="الإجمالي"/>
@@ -205,7 +205,7 @@
      <div class="oe_title"><h2><field name="name"/></h2></div>
      <group>
       <group string="الإحالة"><field name="code_id"/><field name="referrer_id" options="{'no_open': True}"/><field name="benefit_label"/><field name="reject_reason" attrs="{'invisible':[('reject_reason','=',False)]}"/></group>
-      <group string="الصديق"><field name="friend_partner_id" options="{'no_open': True}"/><field name="appointment_id"/><field name="installation_order_id"/><field name="branch_id" options="{'no_open': True}"/></group>
+      <group string="الصديق"><field name="friend_partner_id" options="{'no_open': True}"/><field name="appointment_id"/><field name="installation_order_id"/><field name="custom_branch_id" options="{'no_open': True}"/></group>
       <group string="الاستحقاق"><field name="friend_invoice_id"/><field name="friend_invoice_amount"/><field name="reward_id"/><field name="reward_amount"/></group>
      </group>
     </sheet>
@@ -224,7 +224,7 @@
     <filter name="not_ok" string="ملغاة / غير مؤهلة" domain="[('state','in',['cancelled','rejected'])]"/>
     <group expand="0" string="تجميع">
      <filter name="g_referrer" string="العميل المُحيل" context="{'group_by':'referrer_id'}"/>
-     <filter name="g_branch" string="الفرع" context="{'group_by':'branch_id'}"/>
+     <filter name="g_branch" string="الفرع" context="{'group_by':'custom_branch_id'}"/>
      <filter name="g_state" string="الحالة" context="{'group_by':'state'}"/>
     </group>
    </search>

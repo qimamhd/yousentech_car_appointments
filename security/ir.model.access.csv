@@ -37,3 +37,5 @@ access_ycc_lead_user,ycc.lead user,model_ycc_lead,yousentech_car_appointments.gr
 access_ycc_lead_manager,ycc.lead manager,model_ycc_lead,yousentech_car_appointments.group_ycc_lead_manager,1,1,1,1
 access_ycc_lead_call_user,ycc.lead.call user,model_ycc_lead_call,yousentech_car_appointments.group_ycc_lead,1,0,1,0
 access_ycc_lead_call_manager,ycc.lead.call manager,model_ycc_lead_call,yousentech_car_appointments.group_ycc_lead_manager,1,1,1,1
+access_custom_branches_ycc_manager,custom.branches ycc manager settings,custom_branch_13.model_custom_branches,yousentech_car_appointments.group_ycc_manager,1,1,0,0
+access_custom_branches_ycc_lead_manager,custom.branches ycc lead settings,custom_branch_13.model_custom_branches,yousentech_car_appointments.group_ycc_lead_manager,1,1,0,0

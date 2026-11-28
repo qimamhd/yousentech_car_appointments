@@ -455,7 +455,7 @@ class YCCDashboard(models.AbstractModel):
             {'key': 'week', 'label': 'خلال 7 أيام', 'count': len(fu_week), 'ids': fu_week.ids, 'tone': 'neutral'},
         ]
         # V6.74: customer-experience calls due (any booking date) for the selected branches.
-        fb_due = self.env['ycc.feedback'].search([('branch_id', 'in', sel_ids), ('state', '=', 'due'),
+        fb_due = self.env['ycc.feedback'].search([('custom_branch_id', 'in', self.env['ycc.branch'].browse(sel_ids).mapped('branch_id').ids), ('state', '=', 'due'),
                                                   ('due_date', '<=', today_s)])
         followups.append({'key': 'feedback', 'label': 'تجربة العميل', 'count': len(fb_due), 'ids': fb_due.ids,
                           'tone': 'blue' if fb_due else 'neutral', 'model': 'ycc.feedback'})
@@ -775,7 +775,7 @@ class YCCDashboard(models.AbstractModel):
         Feedback = self.env['ycc.feedback']
 
         def closed_in(a, b):
-            return Feedback.search([('branch_id', 'in', selected.ids), ('state', '!=', 'due'),
+            return Feedback.search([('custom_branch_id', 'in', selected.mapped('branch_id').ids), ('state', '!=', 'due'),
                                     ('done_at', '>=', self._utc_bound(a)), ('done_at', '<', self._utc_bound(b))])
 
         def stats(recs):
@@ -790,7 +790,7 @@ class YCCDashboard(models.AbstractModel):
 
         cur = stats(closed_in(start, end))
         prev = stats(closed_in(cmp_period[0], cmp_period[1])) if cmp_period else None
-        due = Feedback.search([('branch_id', 'in', selected.ids), ('state', '=', 'due'),
+        due = Feedback.search([('custom_branch_id', 'in', selected.mapped('branch_id').ids), ('state', '=', 'due'),
                                ('due_date', '<=', fields.Date.to_string(today))])
         overdue = due.filtered(lambda f: f.due_date and fields.Date.to_date(f.due_date) < today)
 
@@ -941,7 +941,7 @@ class YCCDashboard(models.AbstractModel):
                                ('next_contact_at', '<', now_utc)])
         linked = created.filtered(lambda a: a.installation_order_id and a.actual_arrival_at)
         fb_recorders = self.env['ycc.feedback'].search([
-            ('branch_id', 'in', selected.ids), ('state', '!=', 'due'),
+            ('custom_branch_id', 'in', selected.mapped('branch_id').ids), ('state', '!=', 'due'),
             ('done_at', '>=', self._utc_bound(start)), ('done_at', '<', self._utc_bound(end))]).mapped('done_by')
         users = fb_recorders | created.mapped('create_uid') | contacts.mapped('user_id') | overdue.mapped('create_uid') \
             | linked.mapped('installation_order_id.create_uid')
@@ -987,7 +987,7 @@ class YCCDashboard(models.AbstractModel):
         # V6.74: customer experience per user — calls recorded, and satisfaction of the
         # customers whose bookings the user created (calls recorded in the period).
         fb_period = self.env['ycc.feedback'].search([
-            ('branch_id', 'in', selected.ids), ('state', '!=', 'due'),
+            ('custom_branch_id', 'in', selected.mapped('branch_id').ids), ('state', '!=', 'due'),
             ('done_at', '>=', self._utc_bound(start)), ('done_at', '<', self._utc_bound(end))])
         for row in rows:
             recorded = fb_period.filtered(lambda f, uid=row['id']: f.done_by.id == uid)

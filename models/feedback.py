@@ -33,16 +33,17 @@ DEFAULT_REVIEW_MESSAGE = ('مرحبًا {customer}، شكرًا لاختيارك
 LOOKBACK_DAYS = 30
 
 
-class YCCBranchFeedback(models.Model):
-    _inherit = 'ycc.branch'
+class YCCCustomBranchFeedback(models.Model):
+    """V6.78: customer-experience settings live on the official branch table."""
+    _inherit = 'custom.branches'
 
-    feedback_delay_days = fields.Integer(
-        string='التواصل لتجربة العميل بعد إقفال الفاتورة (أيام)', default=5, required=True,
+    ycc_feedback_delay_days = fields.Integer(
+        string='التواصل لتجربة العميل بعد إقفال الفاتورة (أيام)', default=5,
         help='عدد الأيام بعد تاريخ فاتورة أمر التركيب حتى يظهر تنبيه التواصل مع العميل لتقييم تجربته.')
-    google_review_url = fields.Char(
+    ycc_google_review_url = fields.Char(
         string='رابط تقييم Google Maps',
         help='رابط صفحة الفرع على خرائط Google لكتابة تقييم، يُرسل للعميل من نافذة تجربة العميل.')
-    review_message_template = fields.Text(
+    ycc_review_message_template = fields.Text(
         string='نص رسالة التقييم', default=DEFAULT_REVIEW_MESSAGE,
         help='المتغيرات المتاحة: {customer} اسم العميل، {branch} اسم الفرع، {link} رابط التقييم، {booking} رقم الحجز.')
 
@@ -56,8 +57,7 @@ class YCCFeedback(models.Model):
 
     name = fields.Char(string='المرجع', compute='_compute_name', store=True)
     appointment_id = fields.Many2one('ycc.appointment', string='الحجز', required=True, ondelete='cascade', index=True)
-    branch_id = fields.Many2one(related='appointment_id.branch_id', store=True, string='الفرع')
-    custom_branch_id = fields.Many2one(related='appointment_id.custom_branch_id', store=True, string='الفرع الفعلي')
+    custom_branch_id = fields.Many2one(related='appointment_id.custom_branch_id', store=True, string='الفرع', index=True)
     partner_id = fields.Many2one(related='appointment_id.partner_id', store=True, string='العميل')
     phone = fields.Char(related='appointment_id.phone', string='الجوال')
     vehicle_plate = fields.Char(related='appointment_id.vehicle_plate', string='اللوحة')
@@ -154,10 +154,10 @@ class YCCFeedback(models.Model):
 
     def _review_message(self):
         self.ensure_one()
-        branch = self.branch_id
-        template = (branch.review_message_template or DEFAULT_REVIEW_MESSAGE)
+        branch = self.custom_branch_id
+        template = (branch.ycc_review_message_template or DEFAULT_REVIEW_MESSAGE)
         values = {'customer': self.partner_id.name or '', 'branch': branch.display_name or '',
-                  'link': branch.google_review_url or '', 'booking': self.appointment_id.name or ''}
+                  'link': branch.ycc_google_review_url or '', 'booking': self.appointment_id.name or ''}
         try:
             return template.format(**values)
         except (KeyError, IndexError, ValueError):
@@ -195,9 +195,9 @@ class YCCFeedback(models.Model):
             if not invoice:
                 continue
             closed_on = self._invoice_day(invoice)
-            if (today - closed_on).days > LOOKBACK_DAYS + (appt.branch_id.feedback_delay_days or 5):
+            if (today - closed_on).days > LOOKBACK_DAYS + (appt.custom_branch_id.ycc_feedback_delay_days or 5):
                 continue
-            due = closed_on + timedelta(days=appt.branch_id.feedback_delay_days or 5)
+            due = closed_on + timedelta(days=appt.custom_branch_id.ycc_feedback_delay_days or 5)
             if due > today:
                 continue
             created |= self.sudo().create({
@@ -247,7 +247,7 @@ class YCCFeedbackWizard(models.TransientModel):
     can_view_invoice = fields.Boolean(compute='_compute_invoice')
     review_link_ready = fields.Boolean(compute='_compute_review_link')
     review_message = fields.Text(string='نص الرسالة', readonly=True)
-    branch_id = fields.Many2one(related='feedback_id.branch_id', string='الفرع')
+    custom_branch_id = fields.Many2one(related='feedback_id.custom_branch_id', string='الفرع')
     review_preview = fields.Char(compute='_compute_review_link', string='معاينة الرسالة')
     note_required = fields.Boolean(compute='_compute_note_required')
 
@@ -277,9 +277,9 @@ class YCCFeedbackWizard(models.TransientModel):
     def _compute_review_link(self):
         for wiz in self:
             rec = wiz.feedback_id.sudo()
-            wiz.review_link_ready = bool(rec.branch_id.google_review_url)
+            wiz.review_link_ready = bool(rec.custom_branch_id.ycc_google_review_url)
             message = rec._review_message() if wiz.review_link_ready else ''
-            link = rec.branch_id.google_review_url or ''
+            link = rec.custom_branch_id.ycc_google_review_url or ''
             wiz.review_preview = (message.replace(link, '').strip(' :') if link else message) or False
 
     def _reopen(self):
@@ -308,8 +308,8 @@ class YCCFeedbackWizard(models.TransientModel):
         rec = self.feedback_id.sudo()
         if not self.feedback_id.appointment_id._ycc_can_feedback():
             raise UserError(_('إرسال رسالة التقييم يحتاج صلاحية «تجربة العميل — التواصل وتسجيل التقييم».'))
-        if not rec.branch_id.google_review_url:
-            raise UserError(_('أضف «رابط تقييم Google Maps» في تهيئة نظام المواعيد للفرع %s أولًا.') % rec.branch_id.display_name)
+        if not rec.custom_branch_id.ycc_google_review_url:
+            raise UserError(_('أضف «رابط تقييم Google Maps» في «إعدادات الفروع — تجربة العميل» للفرع %s أولًا.') % rec.custom_branch_id.display_name)
         message = rec._review_message()
         # TODO(WhatsApp): replace the print with the WhatsApp gateway call once configured.
         print('[YCC WhatsApp placeholder] to=%s\n%s' % (rec.phone or '', message))
