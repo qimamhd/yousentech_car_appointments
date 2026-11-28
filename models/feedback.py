@@ -247,7 +247,8 @@ class YCCFeedbackWizard(models.TransientModel):
     can_view_invoice = fields.Boolean(compute='_compute_invoice')
     review_link_ready = fields.Boolean(compute='_compute_review_link')
     review_message = fields.Text(string='نص الرسالة', readonly=True)
-    custom_branch_id = fields.Many2one(related='feedback_id.custom_branch_id', string='الفرع')
+    custom_branch_id = fields.Many2one('custom.branches', related='feedback_id.custom_branch_id', store=True,
+                                       readonly=True, index=True, string='الفرع')
     review_preview = fields.Char(compute='_compute_review_link', string='معاينة الرسالة')
     note_required = fields.Boolean(compute='_compute_note_required')
 
