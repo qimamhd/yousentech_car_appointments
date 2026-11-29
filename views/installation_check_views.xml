@@ -7,7 +7,12 @@
   <field name="arch" type="xml">
    <xpath expr="//field[@name='compelete_done_date'][1]" position="after">
     <field name="ycc_check_date_editable" invisible="1"/>
-    <field name="check_date" string="تاريخ موعد التشييك" attrs="{'readonly': [('ycc_check_date_editable', '=', False)]}"/>
+    <field name="check_date" string="تاريخ موعد التشييك" attrs="{'readonly': ['|', ('ycc_check_date_editable', '=', False), ('ycc_check_state', '=', 'done')]}"/>
+    <field name="ycc_check_branch_id" options="{'no_create': True, 'no_open': True}"
+           attrs="{'invisible': [('check_date', '=', False)], 'readonly': ['|', ('ycc_check_date_editable', '=', False), ('ycc_check_state', '=', 'done')]}"/>
+    <field name="ycc_check_state" readonly="1" attrs="{'invisible': [('check_date', '=', False)]}"/>
+    <field name="ycc_check_arrived_at" attrs="{'invisible': [('ycc_check_arrived_at', '=', False)]}"/>
+    <field name="ycc_check_done_at" attrs="{'invisible': [('ycc_check_done_at', '=', False)]}"/>
    </xpath>
   </field>
  </record>

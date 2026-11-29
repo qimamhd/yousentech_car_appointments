@@ -151,11 +151,17 @@ class YCCCalendar(http.Controller):
         # Independent daily check-up capacity. Original appointment dates are never modified.
         check_by_day = {}
         if 'check_date' in Order._fields:
-            check_orders = Order.search([
-                ('branch_id', '=', branch.branch_id.id),
+            # V6.81: a check-up belongs to its check branch (older orders: their own branch).
+            # Read with sudo: the car may come from another branch the user cannot open.
+            cb = branch.branch_id.id
+            check_orders = Order.sudo().search([
+                '|', ('ycc_check_branch_id', '=', cb), '&', ('ycc_check_branch_id', '=', False), ('branch_id', '=', cb),
                 ('check_date', '>=', fields.Date.to_string(first)),
                 ('check_date', '<', fields.Date.to_string(last)),
+                ('state', '!=', 'cancel_order'),
             ], order='check_date asc, id asc')
+            user_branches = request.env.user.allowed_branch_ids if 'allowed_branch_ids' in request.env.user._fields else False
+            check_labels = dict(Order._fields['ycc_check_state'].selection)
             for order in check_orders:
                 linked = order.ycc_appointment_id if 'ycc_appointment_id' in Order._fields else False
                 if not linked:
@@ -168,6 +174,12 @@ class YCCCalendar(http.Controller):
                     'booking_name': linked.name if linked else '',
                     'booking_date': fields.Date.to_string(linked.date) if linked and linked.date else '',
                     'check_date': key,
+                    'check_state': order.ycc_check_state or 'scheduled',
+                    'check_state_label': check_labels.get(order.ycc_check_state or 'scheduled'),
+                    'arrived_at': fields.Datetime.to_string(fields.Datetime.context_timestamp(request.env.user, order.ycc_check_arrived_at))[11:16] if order.ycc_check_arrived_at else '',
+                    'done_at': fields.Datetime.to_string(fields.Datetime.context_timestamp(request.env.user, order.ycc_check_done_at))[11:16] if order.ycc_check_done_at else '',
+                    'from_branch': order.branch_id.display_name if order.branch_id.id != cb else '',
+                    'can_open': user_branches is False or order.branch_id in user_branches,
                 })
         # Cross-branch comparison: same day, same occupancy definition as the
         # calendar (one appointment per day, even for multi-slot bookings).

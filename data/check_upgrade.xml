@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+ <!-- V6.81: existing check-ups get their order branch as check branch (idempotent). -->
+ <function model="wo.installation.order.mst" name="_ycc_init_check_branch"/>
+</odoo>

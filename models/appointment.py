@@ -94,7 +94,10 @@ class YCCBranch(models.Model):
             Order = self.env['wo.installation.order.mst']
             if 'check_date' in Order._fields:
                 self.env.cr.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ['ycc:check:%s' % rec.branch_id.id])
-                self.env.cr.execute('SELECT check_date, COUNT(*) FROM wo_installation_order_mst WHERE branch_id = %s AND check_date IS NOT NULL GROUP BY check_date HAVING COUNT(*) > %s LIMIT 1', (rec.branch_id.id, rec.check_capacity))
+                self.env.cr.execute("""SELECT check_date, COUNT(*) FROM wo_installation_order_mst
+                    WHERE COALESCE(ycc_check_branch_id, branch_id) = %s AND check_date IS NOT NULL
+                      AND COALESCE(state, '') != 'cancel_order'
+                    GROUP BY check_date HAVING COUNT(*) > %s LIMIT 1""", (rec.branch_id.id, rec.check_capacity))
                 row = self.env.cr.fetchone()
                 if row:
                     raise ValidationError(_('لا يمكن تقليل سعة التشييك: يوجد %s سيارة بتاريخ %s.') % (row[1], row[0]))

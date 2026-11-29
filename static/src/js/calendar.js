@@ -212,6 +212,18 @@ var Calendar=AbstractAction.extend({
       $modal.one('hidden.bs.modal',function(){self.do_action({type:'ir.actions.act_window',res_model:'wo.installation.order.mst',res_id:id,views:[[false,'form']],view_mode:'form',target:'current'});});
       $modal.modal('hide');
    });
+   // V6.81: check-up arrival / completion straight from the popup.
+   $modal.on('click','.ycc-check-arrived,.ycc-check-done',function(ev){
+      ev.preventDefault();var $btn=$(this),id=parseInt($btn.attr('data-id'),10);
+      if(!id||$btn.prop('disabled'))return;
+      $btn.prop('disabled',true);
+      self._rpc({model:'wo.installation.order.mst',method:$btn.hasClass('ycc-check-done')?'ycc_check_mark_done':'ycc_check_mark_arrived',args:[[id]]}).then(function(){
+         return self._load(true);
+      }).then(function(){
+         var fresh=((self.payload.check_by_day||{})[selected]||[]);
+         $modal.find('.modal-dialog').replaceWith($(qweb.render('ycc.CheckDayModal',{date:selected,orders:fresh,capacity:self.payload.check_capacity||0})));
+      },function(){$btn.prop('disabled',false);});
+   });
    $modal.on('hidden.bs.modal',function(){$modal.remove();});
    $modal.modal('show');
  },

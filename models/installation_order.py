@@ -8,6 +8,15 @@ class YCCInstallationOrder(models.Model):
     _inherit = 'wo.installation.order.mst'
 
     check_date = fields.Date(string='تاريخ موعد التشييك', tracking=True, copy=False, index=True)
+    # V6.81: the customer may do the check-up at another branch.
+    ycc_check_branch_id = fields.Many2one('custom.branches', string='فرع التشييك', tracking=True, copy=False, index=True,
+                                          help='الفرع الذي سيُتم فيه العميل التشييك القادم. يُحسب التشييك ضمن سعة هذا الفرع '
+                                               'ويظهر في تقويمه. يُملأ تلقائيًا بفرع الأمر.')
+    ycc_check_state = fields.Selection([('scheduled', 'مجدول'), ('arrived', 'وصلت السيارة'), ('done', 'تم التشييك')],
+                                       string='حالة التشييك', copy=False, tracking=True)
+    ycc_check_arrived_at = fields.Datetime(string='وصول سيارة التشييك', copy=False, readonly=True)
+    ycc_check_done_at = fields.Datetime(string='الانتهاء من التشييك', copy=False, readonly=True)
+    ycc_check_done_by = fields.Many2one('res.users', string='أنهى التشييك', copy=False, readonly=True)
     ycc_check_date_editable = fields.Boolean(
         string='السماح بتحديد موعد التشييك', compute='_compute_ycc_check_date_editable')
 
@@ -18,12 +27,34 @@ class YCCInstallationOrder(models.Model):
                 order.create_invoice_id and order.create_invoice_id.state == 'posted')
 
     def _ycc_assert_check_date_editable(self, vals):
-        if 'check_date' not in vals:
+        if 'check_date' not in vals and 'ycc_check_branch_id' not in vals:
             return
         for order in self:
-            if order.check_date != vals.get('check_date') and not (
-                    order.create_invoice_id and order.create_invoice_id.state == 'posted'):
-                raise UserError(_('لا يمكن تحديد أو تغيير موعد التشييك قبل ترحيل فاتورة أمر التركيب.'))
+            new_date = fields.Date.to_date(vals['check_date']) if vals.get('check_date') else False
+            date_changed = 'check_date' in vals and order.check_date != new_date
+            branch_changed = 'ycc_check_branch_id' in vals and order.ycc_check_branch_id.id != (vals.get('ycc_check_branch_id') or False)
+            if not (date_changed or branch_changed):
+                continue
+            if not (order.create_invoice_id and order.create_invoice_id.state == 'posted'):
+                raise UserError(_('لا يمكن تحديد أو تغيير موعد التشييك أو فرعه قبل ترحيل فاتورة أمر التركيب.'))
+            if order.ycc_check_state == 'done':
+                raise UserError(_('انتهى تشييك هذه السيارة؛ لا يمكن تغيير موعده أو فرعه.'))
+
+    @api.model
+    def _ycc_check_defaults(self, vals, order=None):
+        """Fill the check branch with the order branch and reset the check status
+        whenever a check-up date is set or moved."""
+        vals = dict(vals)
+        if 'check_date' in vals or 'ycc_check_branch_id' in vals:
+            if vals.get('check_date') or (order and order.check_date and 'check_date' not in vals):
+                if not vals.get('ycc_check_branch_id') and not (order and order.ycc_check_branch_id and 'ycc_check_branch_id' not in vals):
+                    vals['ycc_check_branch_id'] = vals.get('branch_id') or (order.branch_id.id if order else False)
+                vals.update(ycc_check_state='scheduled', ycc_check_arrived_at=False, ycc_check_done_at=False,
+                            ycc_check_done_by=False)
+            elif 'check_date' in vals and not vals.get('check_date'):
+                vals.update(ycc_check_branch_id=False, ycc_check_state=False, ycc_check_arrived_at=False,
+                            ycc_check_done_at=False, ycc_check_done_by=False)
+        return vals
 
     def sale_order(self):
         """Block sales order/invoice creation until installation work is complete.
@@ -38,6 +69,12 @@ class YCCInstallationOrder(models.Model):
 
     def write(self, vals):
         self._ycc_assert_check_date_editable(vals)
+        if ('check_date' in vals or 'ycc_check_branch_id' in vals) and not self.env.context.get('ycc_check_flow'):
+            for order in self:
+                super(YCCInstallationOrder, order).write(self._ycc_check_defaults(vals, order))
+            vals = {k: v for k, v in vals.items() if k not in ('check_date', 'ycc_check_branch_id')}
+            if not vals:
+                return True
         if 'delivery_date' in vals and any(order.ycc_appointment_id for order in self) and not self.env.context.get('ycc_delivery_change_reason'):
             raise UserError(_('تغيير موعد تسليم أمر مرتبط بحجز يجب أن يتم من زر تغيير موعد التسليم مع تسجيل السبب.'))
         if 'create_invoice_id' in vals and vals.get('create_invoice_id'):
@@ -80,19 +117,82 @@ class YCCInstallationOrder(models.Model):
         return result
 
 
-    @api.constrains('check_date', 'branch_id')
+    @api.model
+    def _ycc_check_count(self, custom_branch_id, check_date):
+        """Check-ups held by a branch on a day: orders whose check branch is that branch
+        (or, for older orders without one, whose own branch is), cancelled orders excluded."""
+        self.env.cr.execute("""
+            SELECT COUNT(*) FROM wo_installation_order_mst
+             WHERE COALESCE(ycc_check_branch_id, branch_id) = %s AND check_date = %s
+               AND COALESCE(state, '') != 'cancel_order'""", (custom_branch_id, check_date))
+        return self.env.cr.fetchone()[0]
+
+    @api.constrains('check_date', 'branch_id', 'ycc_check_branch_id', 'state')
     def _check_daily_check_capacity(self):
         for order in self:
-            if not order.check_date or not order.branch_id:
+            if not order.check_date or order.state == 'cancel_order':
                 continue
-            config = self.env['ycc.branch'].search([('branch_id', '=', order.branch_id.id), ('active', '=', True)], limit=1)
+            check_branch = order.ycc_check_branch_id or order.branch_id
+            if not check_branch:
+                continue
+            config = self.env['ycc.branch'].sudo().search([('branch_id', '=', check_branch.id), ('active', '=', True)], limit=1)
             if not config:
                 continue
-            self.env.cr.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ['ycc:check:%s' % order.branch_id.id])
-            self.env.cr.execute('SELECT COUNT(*) FROM wo_installation_order_mst WHERE branch_id = %s AND check_date = %s', (order.branch_id.id, order.check_date))
-            count = self.env.cr.fetchone()[0]
+            # V6.81: a real row update (not only an advisory lock). Odoo runs in REPEATABLE READ,
+            # so two users saving at the same moment could both count from an old snapshot and
+            # overbook the day. Updating the branch row makes the second save fail with a
+            # serialization error, which Odoo retries automatically with fresh data.
+            self.env.cr.execute('UPDATE ycc_branch SET check_capacity = check_capacity WHERE id = %s', (config.id,))
+            count = self._ycc_check_count(check_branch.id, order.check_date)
             if count > config.check_capacity:
-                raise UserError(_('اكتملت سعة التشييك ليوم %s في هذا الفرع (%s سيارات). اختر تاريخًا آخر.') % (order.check_date, config.check_capacity))
+                raise UserError(_('اكتملت سعة التشييك ليوم %s في %s (%s سيارات). اختر تاريخًا أو فرعًا آخر.')
+                                % (order.check_date, check_branch.display_name, config.check_capacity))
+
+    @api.model
+    def _ycc_init_check_branch(self):
+        """Upgrade helper: orders that already have a check-up date get their own branch
+        as check branch and the «مجدول» status (idempotent)."""
+        self.env.cr.execute("""UPDATE wo_installation_order_mst
+                                 SET ycc_check_branch_id = branch_id,
+                                     ycc_check_state = COALESCE(ycc_check_state, 'scheduled')
+                               WHERE check_date IS NOT NULL AND ycc_check_branch_id IS NULL""")
+        return True
+
+    # ------------------------------------------------------------ check flow
+    def _ycc_check_guard(self):
+        Appt = self.env['ycc.appointment']
+        if not (Appt._ycc_can_book() or Appt._ycc_arrival_only_user()):
+            raise UserError(_('تسجيل التشييك متاح لموظفي الحجوزات ومندوبي المبيعات.'))
+        user = self.env.user
+        allowed = user.allowed_branch_ids if 'allowed_branch_ids' in user._fields else False
+        for order in self.sudo():
+            branch = order.ycc_check_branch_id or order.branch_id
+            if allowed is not False and branch not in allowed:
+                raise UserError(_('التشييك مسجل في %s، وهو ليس من فروعك.') % branch.display_name)
+            if not order.check_date:
+                raise UserError(_('لا يوجد موعد تشييك لهذا الأمر.'))
+
+    def ycc_check_mark_arrived(self):
+        self._ycc_check_guard()
+        now = fields.Datetime.now()
+        for order in self.sudo():
+            if order.ycc_check_state not in (False, 'scheduled'):
+                raise UserError(_('سُجل وصول سيارة التشييك مسبقًا.'))
+            order.with_context(ycc_check_flow=True).write({'ycc_check_state': 'arrived', 'ycc_check_arrived_at': now})
+            order.message_post(body=_('وصلت السيارة للتشييك (%s) — سجّلها %s.')
+                               % ((order.ycc_check_branch_id or order.branch_id).display_name, self.env.user.name))
+        return True
+
+    def ycc_check_mark_done(self):
+        self._ycc_check_guard()
+        now = fields.Datetime.now()
+        for order in self.sudo():
+            if order.ycc_check_state != 'arrived':
+                raise UserError(_('سجّل وصول السيارة أولًا قبل إنهاء التشييك.'))
+            order.with_context(ycc_check_flow=True).write({'ycc_check_state': 'done', 'ycc_check_done_at': now,
+                                                           'ycc_check_done_by': self.env.user.id})
+            order.message_post(body=_('تم الانتهاء من التشييك — %s.') % self.env.user.name)
+        return True
 
     ycc_appointment_id = fields.Many2one('ycc.appointment', string='حجز الموعد المصدر',
                                          readonly=True, copy=False, index=True)
@@ -119,6 +219,7 @@ class YCCInstallationOrder(models.Model):
 
     @api.model
     def create(self, vals):
+        vals = self._ycc_check_defaults(vals) if vals.get('check_date') else vals
         if vals.get('create_invoice_id') and vals.get('state') not in ('execute_completed', 'complete_work'):
             raise UserError(_('لا يمكن إنشاء أو ربط فاتورة قبل إنجاز العمل في أمر التركيب.'))
         appt_id = self.env.context.get('ycc_source_appointment_id')
