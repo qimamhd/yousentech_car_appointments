@@ -78,7 +78,7 @@ var Calendar=AbstractAction.extend({
        count=list.length,arrivedCount=list.filter(function(b){return b.state==='done'||b.state==='installation_created';}).length,
        open=active&&!closed,past=d.date<today,
        slotTaken=!!data.one_car_per_slot&&list.some(function(b){return b.occupies;}),
-       css=!open?'closed':past?'past':(slotTaken||dailyInfo.count>=dailyInfo.capacity)?'full':dailyInfo.count>=dailyInfo.capacity*.70?'busy':dailyInfo.count?'partial':'free';
+       css=!open?'closed':past?'past':dailyInfo.count>=dailyInfo.capacity?'full':dailyInfo.count>=dailyInfo.capacity*.70?'busy':dailyInfo.count?'partial':'free';
    return {date:d.date,slot_id:s.id,capacity:dailyInfo.capacity,count:count,dailyCount:dailyInfo.count,open:open,
      remaining:slotTaken?0:Math.max(0,dailyInfo.capacity-dailyInfo.count),slotTaken:slotTaken,css:css,bookings:list,past:past,firstClient:list.length?list[0].client:'',bookingStatus:list.length?({provisional:'حجز مبدئي',contacting:'جاري التواصل',confirmed:'حجز مؤكد',done:'وصلت السيارة',installation_created:'تم إنشاء أمر تركيب',inspection_completed:'مكتمل التشييك',completed:'تم الإنجاز',invoice_closed:'إقفال الفاتورة',postponed:'تأجيل الموعد',no_show:'لم يحضر'}[list[0].service_stage]||'حجز'):'',bookingStage:list.length?list[0].service_stage:'',
      arrivedCount:arrivedCount,hasArrived:arrivedCount>0,
